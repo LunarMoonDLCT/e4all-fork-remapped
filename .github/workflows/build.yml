@@ -7,8 +7,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout rerewrite branch
         uses: actions/checkout@v4
+        with:
+          ref: rerewrite
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -22,9 +24,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: BUILD 
+      - name: BUILD
         run: ./gradlew build
-        
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
