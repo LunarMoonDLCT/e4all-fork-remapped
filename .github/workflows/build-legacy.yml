@@ -41,5 +41,5 @@ jobs:
         with:
           name: e4all-${{ matrix.family }}
           path: |
-            legacy/${{ matrix.family }}/{fabric,forge,ornithe,quilt}
+            legacy/${{ matrix.family }}/
           if-no-files-found: error
