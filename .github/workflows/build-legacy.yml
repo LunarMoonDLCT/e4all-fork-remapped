@@ -41,7 +41,5 @@ jobs:
         with:
           name: e4all-${{ matrix.family }}
           path: |
-            legacy/${{ matrix.family }}/{fabric,forge,ornithe,quilt}/build/libs/*.jar
-            !legacy/${{ matrix.family }}/**/*-all.jar
-            !legacy/${{ matrix.family }}/**/*-dev.jar
+            legacy/${{ matrix.family }}/{fabric,forge,ornithe,quilt}
           if-no-files-found: error
