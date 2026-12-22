@@ -8,12 +8,19 @@ on:
         required: true
         default: rererewrite
         type: string
+
+permissions:
+  contents: write
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout rerewrite branch
+      - name: Checkout branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -37,3 +44,54 @@ jobs:
           path: |
             **/build/libs/*.jar
             **/build
+
+      - name: Package filtered JARs into ZIP and calculate next release version
+        id: release_prep
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p release-staging
+          matched_count=0
+
+          for jar in */build/libs/*.jar; do
+            [ -e "$jar" ] || continue
+            base="$(basename "$jar")"
+
+            case "$base" in
+              *-all.jar|*-sources.jar|*-source.jar|*-dev.jar|*dev.jar)
+                echo "Skipping: $jar"
+                continue
+                ;;
+            esac
+
+            loader_dir="$(echo "$jar" | cut -d'/' -f1)"
+            cp "$jar" "release-staging/${loader_dir}-${base}"
+            echo "Included: $jar -> release-staging/${loader_dir}-${base}"
+            matched_count=$((matched_count + 1))
+          done
+
+          if [ "$matched_count" -eq 0 ]; then
+            echo "Không tìm thấy file .jar hợp lệ nào sau khi lọc!"
+            exit 1
+          fi
+          latest_num=$(gh release list --limit 100 --json tagName --jq '
+            [.[].tagName | select(test("^[0-9]+$")) | tonumber] | max // 0
+          ')
+          next_num=$((latest_num + 1))
+
+          zip_name="build-v${next_num}.zip"
+          (cd release-staging && zip -r "../${zip_name}" .)
+
+          echo "version=${next_num}" >> "$GITHUB_OUTPUT"
+          echo "zip_path=${zip_name}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.release_prep.outputs.version }}" \
+            "${{ steps.release_prep.outputs.zip_path }}" \
+            --title "Release ${{ steps.release_prep.outputs.version }}" \
+            --notes "Automated build release v${{ steps.release_prep.outputs.version }} from ref \`${{ github.event.inputs.ref }}\`."
