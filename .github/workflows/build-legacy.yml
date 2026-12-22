@@ -16,6 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          ref: rererewrite
       - uses: gradle/actions/setup-gradle@v3
       - name: Make Gradle wrapper executable
         working-directory: legacy/${{ matrix.family }}
