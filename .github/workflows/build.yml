@@ -166,18 +166,13 @@ jobs:
           [ "${#jars[@]}" -gt 0 ] || exit 1
 
           latest_num=$(gh release list -R "${{ github.repository }}" --limit 100 --json tagName --jq '
-            [.[].tagName | select(test("^[0-9]+(-|$)")) | sub("[^0-9].*$"; "") | tonumber] | max // 0
+            [.[].tagName | capture("^build-(?<n>[0-9]+)$")? .n | tonumber] | max // 0
           ')
           next_num=$((latest_num + 1))
+          tag="build-${next_num}"
 
-          for jar in "${jars[@]}"; do
-            base="$(basename "$jar")"
-            stem="${base%.jar}"
-            tag="${next_num}-${stem}"
-
-            gh release create "$tag" \
-              "$jar" \
-              -R "${{ github.repository }}" \
-              --title "${base} (v${next_num})" \
-              --notes "Automated build release for \`${base}\` (build #${next_num}) from ref \`${{ github.event.inputs.ref }}\`."
-          done
+          gh release create "$tag" \
+            "${jars[@]}" \
+            -R "${{ github.repository }}" \
+            --title "Build #${next_num} (${{ github.event.inputs.ref }})" \
+            --notes "Automated build release #${next_num} from ref \`${{ github.event.inputs.ref }}\` with ${#jars[@]} jar(s)."
