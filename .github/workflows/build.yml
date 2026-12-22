@@ -2,15 +2,18 @@ name: BUILD
 
 on:
   workflow_dispatch:
-
+    inputs:
+      ref:
+        description: 'rererewrite'
+        required: true
+        default: rererewrite
+        type: string
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout rerewrite branch
         uses: actions/checkout@v4
-        with:
-          ref: rererewrite
 
       - name: Set up Java
         uses: actions/setup-java@v4
