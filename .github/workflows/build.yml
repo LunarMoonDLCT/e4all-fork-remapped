@@ -44,14 +44,25 @@ jobs:
           mkdir -p staged-jars
           matched_count=0
 
-          for jar in */build/libs/*.jar; do
+          shopt -s nullglob
+          for jar in */build/libs/*.jar build/libs/*.jar; do
             [ -e "$jar" ] || continue
             base="$(basename "$jar")"
             case "$base" in
-              *-all.jar|*-sources.jar|*-source.jar|*-dev.jar|*dev.jar) continue ;;
+              *transform*.jar|\
+              *-dev-shadow-modern.jar|\
+              *-dev-shadow.jar|\
+              *-dev-shadow*.jar|\
+              *-unstubbed.jar|\
+              *-all.jar|\
+              *-sources.jar|\
+              *-source.jar|\
+              *-dev.jar|\
+              *dev.jar)
+                continue
+                ;;
             esac
-            loader_dir="$(echo "$jar" | cut -d'/' -f1)"
-            cp "$jar" "staged-jars/main-${loader_dir}-${base}"
+            cp -f "$jar" "staged-jars/${base}"
             matched_count=$((matched_count + 1))
           done
 
@@ -111,16 +122,20 @@ jobs:
             [ -e "$jar" ] || continue
             base="$(basename "$jar")"
             case "$base" in
-              *-all.jar|*-sources.jar|*-source.jar|*-dev.jar|*dev.jar) continue ;;
+              *transform*.jar|\
+              *-dev-shadow-modern.jar|\
+              *-dev-shadow.jar|\
+              *-dev-shadow*.jar|\
+              *-unstubbed.jar|\
+              *-all.jar|\
+              *-sources.jar|\
+              *-source.jar|\
+              *-dev.jar|\
+              *dev.jar)
+                continue
+                ;;
             esac
-            rel="${jar#"$base_legacy"/}"
-            if [[ "$rel" == */build/libs/* ]]; then
-              modloader="$(echo "$rel" | cut -d'/' -f1)"
-              out_name="${family}-${modloader}-${base}"
-            else
-              out_name="${family}-${base}"
-            fi
-            cp "$jar" "staged-jars/${out_name}"
+            cp -f "$jar" "staged-jars/${base}"
             matched_count=$((matched_count + 1))
           done
 
@@ -142,30 +157,27 @@ jobs:
           path: release-staging
           merge-multiple: true
 
-      - id: release_prep
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          jar_count=$(find release-staging -maxdepth 1 -type f -name '*.jar' | wc -l)
-          [ "$jar_count" -gt 0 ] || exit 1
-
-          latest_num=$(gh release list -R "${{ github.repository }}" --limit 100 --json tagName --jq '
-            [.[].tagName | select(test("^[0-9]+$")) | tonumber] | max // 0
-          ')
-          next_num=$((latest_num + 1))
-
-          zip_name="build-v${next_num}.zip"
-          (cd release-staging && zip -r "../${zip_name}" .)
-
-          echo "version=${next_num}" >> "$GITHUB_OUTPUT"
-          echo "zip_path=${zip_name}" >> "$GITHUB_OUTPUT"
-
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.release_prep.outputs.version }}" \
-            "${{ steps.release_prep.outputs.zip_path }}" \
-            -R "${{ github.repository }}" \
-            --title "Release ${{ steps.release_prep.outputs.version }}" \
-            --notes "Automated build release v${{ steps.release_prep.outputs.version }} from ref \`${{ github.event.inputs.ref }}\`."
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(release-staging/*.jar)
+          [ "${#jars[@]}" -gt 0 ] || exit 1
+
+          latest_num=$(gh release list -R "${{ github.repository }}" --limit 100 --json tagName --jq '
+            [.[].tagName | capture("^(?<n>[0-9]+)"); .n | tonumber] | max // 0
+          ')
+          next_num=$((latest_num + 1))
+
+          for jar in "${jars[@]}"; do
+            base="$(basename "$jar")"
+            stem="${base%.jar}"
+            tag="${next_num}-${stem}"
+
+            gh release create "$tag" \
+              "$jar" \
+              -R "${{ github.repository }}" \
+              --title "${base} (v${next_num})" \
+              --notes "Automated build release for \`${base}\` (build #${next_num}) from ref \`${{ github.event.inputs.ref }}\`."
+          done
