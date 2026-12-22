@@ -166,7 +166,7 @@ jobs:
           [ "${#jars[@]}" -gt 0 ] || exit 1
 
           latest_num=$(gh release list -R "${{ github.repository }}" --limit 100 --json tagName --jq '
-            [.[].tagName | capture("^(?<n>[0-9]+)"); .n | tonumber] | max // 0
+            [.[].tagName | select(test("^[0-9]+(-|$)")) | sub("[^0-9].*$"; "") | tonumber] | max // 0
           ')
           next_num=$((latest_num + 1))
 
