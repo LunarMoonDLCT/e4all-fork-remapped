@@ -9,6 +9,9 @@ on:
         default: rererewrite
         type: string
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,11 +38,101 @@ jobs:
       - name: Build ${{ matrix.family }} artifacts
         working-directory: legacy/${{ matrix.family }}
         run: ./gradlew build --no-daemon
-        
-      - name: Upload ${{ matrix.family }} jars
+
+      - name: Package ${{ matrix.family }} filtered JARs into ZIP
+        run: |
+          set -euo pipefail
+
+          family="${{ matrix.family }}"
+          base_legacy="legacy/${family}"
+          stage_dir="stage-${family}"
+          mkdir -p "$stage_dir"
+          matched_count=0
+
+          shopt -s nullglob
+          jars=(
+            "$base_legacy"/*/build/libs/*.jar
+            "$base_legacy"/build/libs/*.jar
+          )
+
+          for jar in "${jars[@]}"; do
+            [ -e "$jar" ] || continue
+            base="$(basename "$jar")"
+
+            case "$base" in
+              *-all.jar|*-sources.jar|*-source.jar|*-dev.jar|*dev.jar)
+                echo "Skipping: $jar"
+                continue
+                ;;
+            esac
+
+            # Lấy tên {modloader} nếu nằm trong <family>/<modloader>/build/libs/
+            rel="${jar#"$base_legacy"/}"
+            if [[ "$rel" == */build/libs/* ]]; then
+              modloader="$(echo "$rel" | cut -d'/' -f1)"
+              out_name="${family}-${modloader}-${base}"
+            else
+              out_name="${family}-${base}"
+            fi
+
+            cp "$jar" "${stage_dir}/${out_name}"
+            echo "Included: $jar -> ${stage_dir}/${out_name}"
+            matched_count=$((matched_count + 1))
+          done
+
+          if [ "$matched_count" -eq 0 ]; then
+            echo "missing file .jar $base_legacy"
+            exit 1
+          fi
+
+          zip -r "e4all-${family}.zip" "$stage_dir"
+
+      - name: Upload ${{ matrix.family }} zip artifact
         uses: actions/upload-artifact@v4
         with:
           name: e4all-${{ matrix.family }}
-          path: |
-            legacy/${{ matrix.family }}/
+          path: e4all-${{ matrix.family }}.zip
           if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all family ZIP artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded-zips
+          merge-multiple: true
+
+      - name: Combine ZIPs and calculate next release version
+        id: release_prep
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p final-bundle
+          for z in downloaded-zips/*.zip; do
+            [ -e "$z" ] || continue
+            unzip -o "$z" -d final-bundle
+          done
+
+          latest_num=$(gh release list --limit 100 --json tagName --jq '
+            [.[].tagName | select(test("^[0-9]+$")) | tonumber] | max // 0
+          ')
+          next_num=$((latest_num + 1))
+
+          out_zip="legacy-builds-v${next_num}.zip"
+          (cd final-bundle && zip -r "../${out_zip}" .)
+
+          echo "version=${next_num}" >> "$GITHUB_OUTPUT"
+          echo "zip_path=${out_zip}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.release_prep.outputs.version }}" \
+            "${{ steps.release_prep.outputs.zip_path }}" \
+            --title "Release ${{ steps.release_prep.outputs.version }}" \
+            --notes "Automated legacy build release v${{ steps.release_prep.outputs.version }} from ref \`${{ github.event.inputs.ref || 'rererewrite' }}\`."
