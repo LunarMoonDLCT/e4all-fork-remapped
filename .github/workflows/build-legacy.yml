@@ -2,6 +2,12 @@ name: Build legacy Minecraft variants
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'rererewrite'
+        required: true
+        default: rererewrite
+        type: string
 
 jobs:
   build:
@@ -12,18 +18,24 @@ jobs:
         family: [mc1.7.10, mc1.8, mc1.12, mc1.16]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'rererewrite' }}
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-          ref: rererewrite
+
       - uses: gradle/actions/setup-gradle@v3
+
       - name: Make Gradle wrapper executable
         working-directory: legacy/${{ matrix.family }}
         run: chmod +x gradlew
+
       - name: Build ${{ matrix.family }} artifacts
         working-directory: legacy/${{ matrix.family }}
         run: ./gradlew build --no-daemon
+        
       - name: Upload ${{ matrix.family }} jars
         uses: actions/upload-artifact@v4
         with:
