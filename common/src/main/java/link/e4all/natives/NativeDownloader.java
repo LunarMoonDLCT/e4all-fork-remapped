@@ -183,12 +183,6 @@ public final class NativeDownloader {
             String alt = name.replace("libcxx", "libc++");
             if (!list.contains(alt)) list.add(alt);
         }
-        if (filename.contains("quiche")
-                || (platformKey != null && !platformKey.isEmpty() && (stripped.equals(platformKey + ".so")
-                || (filename.contains(platformKey) && !filename.contains("iroh") && !filename.contains("libc"))))) {
-            map.putIfAbsent("libnetty_quiche.so", path);
-            map.putIfAbsent("netty_quiche.so", path);
-        }
     }
 
     private static InputStream openStream(String path) {
@@ -227,6 +221,12 @@ public final class NativeDownloader {
             map.putIfAbsent(filename.replace("libcxx", "libc++"), path);
         } else if (filename.contains("libc++")) {
             map.putIfAbsent(filename.replace("libc++", "libcxx"), path);
+        }
+        if (filename.contains("quiche")
+                || (platformKey != null && !platformKey.isEmpty() && (stripped.equals(platformKey + ".so")
+                || (filename.contains(platformKey) && !filename.contains("iroh") && !filename.contains("libc"))))) {
+            map.putIfAbsent("libnetty_quiche.so", path);
+            map.putIfAbsent("netty_quiche.so", path);
         }
     }
 
