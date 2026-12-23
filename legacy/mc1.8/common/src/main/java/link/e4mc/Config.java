@@ -42,7 +42,7 @@ public class Config extends ReflectiveConfig {
     public final TrackedValue<String> relayHost = this.value("test.e4mc.link");
     public final TrackedValue<Integer> relayPort = this.value(25575);
 
-    @Comment("Whether to enable sharing LAN worlds with e4all")
+    @Comment("Whether to enable sharing LAN worlds with e4mc remapped")
     public final TrackedValue<Boolean> hostEnabled = this.value(true);
     @Comment("Whether to enable Dialtone peer-to-peer connections as the host")
     public final TrackedValue<Boolean> dialtoneHostEnabled = this.value(true);
@@ -50,7 +50,7 @@ public class Config extends ReflectiveConfig {
     public final TrackedValue<Boolean> dialtonePlayerEnabled = this.value(true);
     @Comment("The URL to get the list of Iroh relays to use")
     public final TrackedValue<String> dialtoneRelayMap = this.value("https://natives.e4mc.link/relaymap.json");
-    @Comment("URL of the invite code service for resolving e4all short codes")
+    @Comment("URL of the invite code service for resolving e4mc remapped short codes")
     public final TrackedValue<String> inviteCodeServiceUrl = this.value("https://invite.e4all.link");
     @Comment("Whether to hide direct IP addresses from the relay")
     public final TrackedValue<Boolean> dialtoneSanitizeTicket = this.value(true);
@@ -69,7 +69,7 @@ public class Config extends ReflectiveConfig {
 
     @Comment("Allows use of certain dedicated server commands such as /ban and /whitelist")
     public final TrackedValue<Boolean> restoreDedicatedCommands = this.value(true);
-    @Comment("Allow offline profiles to join the hosted LAN world. Toggle with /e4all offline (/e4mc offline also works).")
+    @Comment("Allow offline profiles to join the hosted LAN world. Toggle with /lan4i offline.")
     public final TrackedValue<Boolean> offlineMode = this.value(false);
     @Comment("When offlineMode is enabled, resolve real Mojang UUIDs for joining players instead of offline v3 UUIDs (falls back to offline UUIDs if unregistered or unreachable).")
     public final TrackedValue<Boolean> uuidFixer = this.value(false);

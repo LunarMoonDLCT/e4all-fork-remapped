@@ -230,7 +230,7 @@ public final class Mirror {
                         return instance.requires(wrapped);
                     }
                 } catch (Throwable t) {
-                    E4allClient.LOGGER.warn("e4all: failed to wrap PermissionProviderCheck for owner command access", t);
+                    E4allClient.LOGGER.warn("e4mc remapped: failed to wrap PermissionProviderCheck for owner command access", t);
                 }
             }
             return instance.requires(predicate);
@@ -292,7 +292,7 @@ public final class Mirror {
                 return ownerPermissionBridge;
             } catch (Throwable t) {
                 ownerPermissionBridgeFailed = true;
-                E4allClient.LOGGER.warn("e4all: failed to initialize owner permission bridge for {}", ppcClass.getName(), t);
+                E4allClient.LOGGER.warn("e4mc remapped: failed to initialize owner permission bridge for {}", ppcClass.getName(), t);
                 return null;
             }
         }
@@ -353,7 +353,7 @@ public final class Mirror {
                     new Class<?>[]{permissionClass},
                     (proxy, method, args) -> {
                         if (method.getDeclaringClass() == Object.class) {
-                            return handleObjectMethod(proxy, method, args, "e4all:owner_restored_command");
+                            return handleObjectMethod(proxy, method, args, "e4mc-remapped:owner_restored_command");
                         }
                         return null;
                     });
@@ -395,7 +395,7 @@ public final class Mirror {
                             return invokeUnwrapped(checkMethod, originalCheck, args);
                         }
                         if (method.getDeclaringClass() == Object.class) {
-                            return handleObjectMethod(proxy, method, args, "e4all:owner_or(" + originalCheck + ")");
+                            return handleObjectMethod(proxy, method, args, "e4mc-remapped:owner_or(" + originalCheck + ")");
                         }
                         return invokeUnwrapped(method, originalCheck, args);
                     });
@@ -1047,7 +1047,7 @@ public final class Mirror {
                 }
             }
         } catch (Throwable t) {
-            E4allClient.LOGGER.warn("e4all: failed to update login state to {}", stateName, t);
+            E4allClient.LOGGER.warn("e4mc remapped: failed to update login state to {}", stateName, t);
         }
         return false;
     }
@@ -1104,13 +1104,13 @@ public final class Mirror {
                     try {
                         gpField.set(loginListener, new GameProfile(resolved, username));
                     } catch (Throwable t) {
-                        E4allClient.LOGGER.warn("e4all: failed to set resolved login profile for {}", username, t);
+                        E4allClient.LOGGER.warn("e4mc remapped: failed to set resolved login profile for {}", username, t);
                     }
                     setLoginStateByName(loginListener, "READY_TO_ACCEPT");
                 });
             });
         } catch (Throwable t) {
-            E4allClient.LOGGER.warn("e4all: failed legacy-modern UUID Fixer login tail", t);
+            E4allClient.LOGGER.warn("e4mc remapped: failed legacy-modern UUID Fixer login tail", t);
         }
     }
 

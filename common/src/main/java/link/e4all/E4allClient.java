@@ -376,22 +376,11 @@ public class E4allClient {
         return sb.toString();
     }
 
-    public static final String DISCORD_URL = "https://discord.gg/mUYW9Rw2ae";
-
     public static Component infoMessage() {
         return Mirror.literal("§6e4mc-remapped§r rewrite by DLCT. Original author: Skyevg, e4all author: JustPixel.");
     }
 
     public static Component welcomeHeader() {
-        Component discordLink = Mirror.style(
-                Mirror.literal(DISCORD_URL),
-                ChatFormatting.AQUA,
-                null,
-                Mirror.openUrlEvent(DISCORD_URL),
-                null
-        );
-        return Mirror.append(
-                Mirror.translatable("text.e4all_minecraft.welcome.header"),
-                discordLink);
+        return Mirror.translatable("text.e4all_minecraft.welcome.header");
     }
 }

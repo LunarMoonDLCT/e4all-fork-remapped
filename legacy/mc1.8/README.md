@@ -1,8 +1,8 @@
-# e4all for Minecraft 1.8.9
+# e4mc remapped for Minecraft 1.8.9
 
 This legacy build targets **Minecraft 1.8.9 only** and provides Forge, Legacy Fabric, and Ornithe artifacts. Other 1.8.x releases are not supported by this build.
 
-Install the jar for your loader in the Minecraft `mods` folder, then open a singleplayer world to LAN. The Online Mode button on the LAN screen controls whether joining players need authenticated accounts. Use `/e4all offline` as a chat command; `/e4mc offline` remains as a compatibility alias.
+Install the jar for your loader in the Minecraft `mods` folder, then open a singleplayer world to LAN. The Online Mode button on the LAN screen controls whether joining players need authenticated accounts. Use `/lan4i offline` as a chat command.
 
 Build from this directory with `gradlew build` (Windows: `gradlew.bat build`). Loader jars are in each loader project's `build/libs` directory.
 

@@ -121,11 +121,11 @@ public final class NetDns {
                 cachePut(key, result.addresses, result.ttlMillis, System.currentTimeMillis());
                 return result.addresses.get(0);
             }
-            LOGGER.warn("e4all: dns returned no address for {}, trying system resolver", host);
+            LOGGER.warn("e4mc remapped: dns returned no address for {}, trying system resolver", host);
         } catch (Throwable t) {
             // catch Throwable, link errors used to escape and kill the session here
-            LOGGER.warn("e4all: dns lookup for {} failed ({}), trying system resolver", host, t.toString());
-            LOGGER.debug("e4all: dns lookup failure detail", t);
+            LOGGER.warn("e4mc remapped: dns lookup for {} failed ({}), trying system resolver", host, t.toString());
+            LOGGER.debug("e4mc remapped: dns lookup failure detail", t);
         }
         return resolveWithSystem(host, key);
     }
@@ -194,7 +194,7 @@ public final class NetDns {
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(20000);
         conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("User-Agent", "e4all");
+        conn.setRequestProperty("User-Agent", "e4mc remapped");
         try {
             int status = conn.getResponseCode();
             try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
@@ -238,7 +238,7 @@ public final class NetDns {
         if (!parsed.addresses.isEmpty() || parsed.cname == null || depth >= MAX_CNAME_DEPTH) {
             return new LookupResult(parsed.addresses, parsed.ttlMillis);
         }
-        LOGGER.debug("e4all: dns cname {} -> {}", host, parsed.cname);
+        LOGGER.debug("e4mc remapped: dns cname {} -> {}", host, parsed.cname);
         return lookupType(parsed.cname, type, depth + 1);
     }
 
@@ -263,7 +263,7 @@ public final class NetDns {
                         if (overTcp != null) {
                             return overTcp;
                         }
-                        LOGGER.debug("e4all: tcp dns retry via {} failed, using truncated udp answer", server);
+                        LOGGER.debug("e4mc remapped: tcp dns retry via {} failed, using truncated udp answer", server);
                     }
                     return response;
                 } catch (IOException e) {
@@ -317,7 +317,7 @@ public final class NetDns {
             }
             return response;
         } catch (IOException e) {
-            LOGGER.debug("e4all: tcp dns retry failed", e);
+            LOGGER.debug("e4mc remapped: tcp dns retry failed", e);
             return null;
         }
     }
@@ -478,7 +478,7 @@ private static ParsedAnswers parseAnswers(byte[] response, int type) throws IOEx
             readResolvConf("/etc/resolv.conf", out, seen);
         }
         if (out.isEmpty()) {
-            LOGGER.warn("e4all: no nameservers in {}, falling back to public dns", resolvPath());
+            LOGGER.warn("e4mc remapped: no nameservers in {}, falling back to public dns", resolvPath());
             try {
                 out.add(new InetSocketAddress(InetAddress.getByName("8.8.8.8"), DNS_PORT));
                 out.add(new InetSocketAddress(InetAddress.getByName("1.1.1.1"), DNS_PORT));
@@ -504,7 +504,7 @@ private static ParsedAnswers parseAnswers(byte[] response, int type) throws IOEx
                 out.add(new InetSocketAddress(InetAddress.getByName(parts[1]), DNS_PORT));
             }
         } catch (Exception e) {
-            LOGGER.debug("e4all: could not read nameservers from {} ({})", path, e.toString());
+            LOGGER.debug("e4mc remapped: could not read nameservers from {} ({})", path, e.toString());
         }
     }
 
@@ -522,4 +522,3 @@ private static ParsedAnswers parseAnswers(byte[] response, int type) throws IOEx
                 + ", servers: " + nameServers();
     }
 }
-

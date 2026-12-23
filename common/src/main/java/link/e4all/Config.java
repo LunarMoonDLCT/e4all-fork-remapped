@@ -18,9 +18,9 @@ public class Config extends ReflectiveConfig {
     @Comment("Whether to use whitelists on LAN worlds")
     public final TrackedValue<Boolean> useWhiteList = this.value(false);
 
-    @Comment("Whether to enable sharing LAN worlds with e4all")
+    @Comment("Whether to enable sharing LAN worlds with e4mc remapped")
     public final TrackedValue<Boolean> hostEnabled = this.value(true);
-    @Comment("Keep the world ticking while e4all is hosting it. Vanilla pauses a singleplayer world on ESC and on window focus loss, and a paused world freezes every connected guest until they are dropped. Dedicated servers never pause.")
+    @Comment("Keep the world ticking while e4mc remapped is hosting it. Vanilla pauses a singleplayer world on ESC and on window focus loss, and a paused world freezes every connected guest until they are dropped. Dedicated servers never pause.")
     public final TrackedValue<Boolean> preventPauseWhileHosting = this.value(true);
     @Comment("Whether to enable Dialtone peer-to-peer connections as the host")
     public final TrackedValue<Boolean> dialtoneHostEnabled = this.value(true);
@@ -28,7 +28,7 @@ public class Config extends ReflectiveConfig {
     public final TrackedValue<Boolean> dialtonePlayerEnabled = this.value(true);
     @Comment("The URL to get the list of Iroh relays to use")
     public final TrackedValue<String> dialtoneRelayMap = this.value("https://natives.e4mc.link/relaymap.json");
-    @Comment("URL of the invite code service for resolving e4all-rust short codes")
+    @Comment("URL of the invite code service for resolving e4mc remapped short codes")
     public final TrackedValue<String> inviteCodeServiceUrl = this.value("https://invite.e4all.link");
     @Comment("Whether to hide direct IP addresses from the relay")
     public final TrackedValue<Boolean> dialtoneSanitizeTicket = this.value(true);

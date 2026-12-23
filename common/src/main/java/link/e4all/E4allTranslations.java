@@ -29,7 +29,7 @@ public final class E4allTranslations {
         try {
             onLanguageInjected(Language.getInstance());
         } catch (Throwable t) {
-            E4allClient.LOGGER.debug("e4all: could not pre-install translation fallback", t);
+            E4allClient.LOGGER.debug("e4mc remapped: could not pre-install translation fallback", t);
         }
     }
 
@@ -47,7 +47,7 @@ public final class E4allTranslations {
             }
             Language.inject(new FallbackLanguage(language, translations));
         } catch (Throwable t) {
-            E4allClient.LOGGER.warn("e4all: failed to apply translation fallback", t);
+            E4allClient.LOGGER.warn("e4mc remapped: failed to apply translation fallback", t);
         }
     }
 
@@ -81,7 +81,7 @@ public final class E4allTranslations {
                     return;
                 }
             } catch (Throwable t) {
-                E4allClient.LOGGER.debug("e4all: failed reading bundled lang file {}", path, t);
+                E4allClient.LOGGER.debug("e4mc remapped: failed reading bundled lang file {}", path, t);
             }
         }
     }

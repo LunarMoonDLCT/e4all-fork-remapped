@@ -17,7 +17,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
 public final class PacketHelper {
-    private static final Logger LOGGER = LoggerFactory.getLogger("e4all");
+    private static final Logger LOGGER = LoggerFactory.getLogger(E4allClient.MOD_ID);
 
     private static final String[] CLIENTBOUND_PACKET_CLASS_NAMES = {
             "net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket",
@@ -235,15 +235,15 @@ public final class PacketHelper {
             Packet<?> pkt = makePacket(true, channel, data);
             if (pkt == null) {
                 if (VoiceControlPayload.isOwnChannel(channel)) {
-                    LOGGER.warn("e4all: could not build a clientbound packet for {} - control payload dropped", channel);
+                    LOGGER.warn("e4mc remapped: could not build a clientbound packet for {} - control payload dropped", channel);
                 }
                 return;
             }
             if (!sendPacket(connectionOf(player), pkt)) {
-                LOGGER.warn("e4all: could not deliver clientbound payload {} to {}", channel, player.getScoreboardName());
+                LOGGER.warn("e4mc remapped: could not deliver clientbound payload {} to {}", channel, player.getScoreboardName());
             }
         } catch (Throwable t) {
-            LOGGER.warn("e4all: failed to send clientbound payload {}", channel, t);
+            LOGGER.warn("e4mc remapped: failed to send clientbound payload {}", channel, t);
         }
     }
 
@@ -252,13 +252,13 @@ public final class PacketHelper {
             Packet<?> pkt = makePacket(false, channel, data);
             if (pkt == null) {
                 if (VoiceControlPayload.isOwnChannel(channel)) {
-                    LOGGER.warn("e4all: could not build a serverbound packet for {} - control payload dropped", channel);
+                    LOGGER.warn("e4mc remapped: could not build a serverbound packet for {} - control payload dropped", channel);
                 }
                 return;
             }
             sendPacket(connection, pkt);
         } catch (Throwable t) {
-            LOGGER.warn("e4all: failed to send serverbound payload {}", channel, t);
+            LOGGER.warn("e4mc remapped: failed to send serverbound payload {}", channel, t);
         }
     }
 
@@ -308,7 +308,7 @@ public final class PacketHelper {
                 return true;
             }
         } catch (Throwable t) {
-            LOGGER.warn("e4all: packet send via {} failed", connection.getClass().getName(), t);
+            LOGGER.warn("e4mc remapped: packet send via {} failed", connection.getClass().getName(), t);
         }
         try {
             Connection unwrapped = link.e4all.voice.VoiceControl.getConnectionFromListener(connection);
@@ -317,7 +317,7 @@ public final class PacketHelper {
                 return true;
             }
         } catch (Throwable t) {
-            LOGGER.warn("e4all: unwrapped connection send via {} failed", connection.getClass().getName(), t);
+            LOGGER.warn("e4mc remapped: unwrapped connection send via {} failed", connection.getClass().getName(), t);
         }
         return false;
     }
@@ -356,7 +356,7 @@ public final class PacketHelper {
     private static Packet<?> makePacket(boolean clientbound, Object channel, byte[] data) {
         Class<?> pktCls = clientbound ? getClientboundPacketClass() : getServerboundPacketClass();
         if (pktCls == null) {
-            LOGGER.warn("e4all: could not resolve custom payload packet class");
+            LOGGER.warn("e4mc remapped: could not resolve custom payload packet class");
             return null;
         }
 
@@ -379,7 +379,7 @@ public final class PacketHelper {
                     }
                 }
             } catch (Throwable t) {
-                LOGGER.warn("e4all: 1.20.2+ proxy payload construction failed for {}", channel, t);
+                LOGGER.warn("e4mc remapped: 1.20.2+ proxy payload construction failed for {}", channel, t);
             }
         }
 
@@ -497,7 +497,7 @@ public final class PacketHelper {
             if (ret == int.class && params.length == 0)
                 return System.identityHashCode(proxy);
             if (ret == String.class && params.length == 0)
-                return "e4all.Payload[" + finalChannel + "]";
+                return "e4mc_remapped.Payload[" + finalChannel + "]";
 
             return null;
         };

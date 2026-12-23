@@ -87,7 +87,7 @@ public final class ResourceLocReflector {
         Class<?> c = classOrNull();
         if (c == null) {
             throw new IllegalStateException(
-                    "e4all: could not resolve ResourceLocation/Identifier class on this runtime; "
+                    "e4mc remapped: could not resolve ResourceLocation/Identifier class on this runtime; "
                             + "Minecraft version may be unsupported");
         }
         return c;
@@ -119,7 +119,7 @@ public final class ResourceLocReflector {
                 return factory.invoke(null, namespace, path);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(
-                        "e4all: fromNamespaceAndPath factory failed", e);
+                        "e4mc remapped: fromNamespaceAndPath factory failed", e);
             }
         }
         Constructor<?> ctor = cachedCtor;
@@ -140,11 +140,11 @@ public final class ResourceLocReflector {
                 return ctor.newInstance(namespace, path);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(
-                        "e4all: ResourceLocation/Identifier(String, String) constructor failed", e);
+                        "e4mc remapped: ResourceLocation/Identifier(String, String) constructor failed", e);
             }
         }
         throw new IllegalStateException(
-                "e4all: no usable factory or constructor found for "
+                "e4mc remapped: no usable factory or constructor found for "
                         + cls.getName());
     }
 

@@ -47,7 +47,7 @@ public final class UuidFixer {
 
     private static final AtomicInteger THREAD_ID = new AtomicInteger(0);
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(4, r -> {
-        Thread t = new Thread(r, "e4all-uuid-fixer-" + THREAD_ID.incrementAndGet());
+        Thread t = new Thread(r, "e4mc-remapped-uuid-fixer-" + THREAD_ID.incrementAndGet());
         t.setDaemon(true);
         return t;
     });
@@ -163,7 +163,7 @@ public final class UuidFixer {
                     Files.deleteIfExists(file);
                 }
             } catch (Throwable t) {
-                LOGGER.warn("e4all: failed to delete UUID cache file", t);
+                LOGGER.warn("e4mc remapped: failed to delete UUID cache file", t);
             }
         }
         return count;
@@ -220,31 +220,31 @@ public final class UuidFixer {
                     UUID resolved = parsed != null ? parseMojangUuid(parsed.id) : null;
                     if (resolved != null) {
                         putCache(key, new CacheEntry(resolved, System.currentTimeMillis() + POSITIVE_TTL_MS, true));
-                        LOGGER.debug("e4all: UUID Fixer resolved {} -> {}", username, resolved);
+                        LOGGER.debug("e4mc remapped: UUID Fixer resolved {} -> {}", username, resolved);
                         return resolved;
                     }
                 } else if (response.status == 204 || response.status == 404) {
                     sawNotFound = true;
                     break;
                 } else {
-                    LOGGER.debug("e4all: UUID Fixer lookup {} returned HTTP {}", endpoint + encodedName, response.status);
+                    LOGGER.debug("e4mc remapped: UUID Fixer lookup {} returned HTTP {}", endpoint + encodedName, response.status);
                 }
             } catch (Exception e) {
                 lastError = e;
-                LOGGER.debug("e4all: UUID Fixer lookup failed for {} via {}", username, endpoint, e);
+                LOGGER.debug("e4mc remapped: UUID Fixer lookup failed for {} via {}", username, endpoint, e);
             }
         }
 
         if (sawNotFound) {
             putCache(key, new CacheEntry(null, System.currentTimeMillis() + NEGATIVE_TTL_MS, true));
-            LOGGER.debug("e4all: UUID Fixer found no Mojang profile for {}, using offline UUID", username);
+            LOGGER.debug("e4mc remapped: UUID Fixer found no Mojang profile for {}, using offline UUID", username);
         } else {
             putCache(key, new CacheEntry(null, System.currentTimeMillis() + ERROR_BACKOFF_MS, false));
             if (lastError != null) {
-                LOGGER.warn("e4all: UUID Fixer could not reach Mojang API for {} ({}), falling back to offline UUID",
+                LOGGER.warn("e4mc remapped: UUID Fixer could not reach Mojang API for {} ({}), falling back to offline UUID",
                         username, lastError.toString());
             } else {
-                LOGGER.warn("e4all: UUID Fixer lookup failed for {}, falling back to offline UUID", username);
+                LOGGER.warn("e4mc remapped: UUID Fixer lookup failed for {}, falling back to offline UUID", username);
             }
         }
         return offlineUuid(username);
@@ -320,7 +320,7 @@ public final class UuidFixer {
             }
             return overrides.get(lowerName);
         } catch (Throwable t) {
-            LOGGER.warn("e4all: failed reading UUID overrides from {}", file, t);
+            LOGGER.warn("e4mc remapped: failed reading UUID overrides from {}", file, t);
             return null;
         }
     }
@@ -346,7 +346,7 @@ public final class UuidFixer {
                     CACHE.put(e.getKey().toLowerCase(Locale.ROOT), new CacheEntry(uuid, rec.expiresAtMs, true));
                 }
             } catch (Throwable t) {
-                LOGGER.warn("e4all: failed to load UUID cache from {}", file, t);
+                LOGGER.warn("e4mc remapped: failed to load UUID cache from {}", file, t);
             }
         }
     }
@@ -374,7 +374,7 @@ public final class UuidFixer {
                 Files.writeString(tmp, GSON.toJson(out), StandardCharsets.UTF_8);
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             } catch (Throwable t) {
-                LOGGER.debug("e4all: failed to save UUID cache", t);
+                LOGGER.debug("e4mc remapped: failed to save UUID cache", t);
             }
         }
     }

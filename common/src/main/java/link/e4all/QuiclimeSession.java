@@ -19,7 +19,6 @@ import io.netty.incubator.codec.quic.*;
 import link.e4all.dialtone.DialtoneAddress;
 import link.e4all.dialtone.DialtoneServerChannel;
 import link.e4mc.iroh.Endpoint;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -150,7 +149,7 @@ public class QuiclimeSession {
     }
 
     public void startAsync() {
-        var thread = new Thread(this::start, "e4all_minecraft-init");
+        var thread = new Thread(this::start, "e4mc_remapped-init");
         thread.setDaemon(true);
         thread.start();
     }
@@ -590,7 +589,7 @@ public class QuiclimeSession {
                         try {
                             channel.close();
                         } catch (Throwable t) {
-                            LOGGER.debug("e4all: error closing unhealthy relay channel", t);
+                            LOGGER.debug("e4mc remapped: error closing unhealthy relay channel", t);
                         }
                     }
                 }
@@ -644,7 +643,7 @@ public class QuiclimeSession {
                 try {
                     dc.close();
                 } catch (Throwable t) {
-                    LOGGER.debug("e4all: error closing datagram channel after connect timeout", t);
+                    LOGGER.debug("e4mc remapped: error closing datagram channel after connect timeout", t);
                 }
             }
             fail(new java.util.concurrent.TimeoutException("relay connect timed out after " + timeoutMs + " ms"));
@@ -661,17 +660,7 @@ public class QuiclimeSession {
     }
 
     private static Component withDiscordHelp(Component message) {
-        Component discordLink = Mirror.style(
-                Mirror.literal(E4allClient.DISCORD_URL),
-                ChatFormatting.AQUA,
-                true,
-                Mirror.openUrlEvent(E4allClient.DISCORD_URL),
-                null
-        );
-        return Mirror.append(
-                Mirror.append(message, Mirror.translatable("text.e4all_minecraft.help.discordSuffix")),
-                discordLink
-        );
+        return message;
     }
 
     private void stopWithRelayLostMessage() {
@@ -773,7 +762,7 @@ public class QuiclimeSession {
             Thread.currentThread().interrupt();
             markStopped();
         } catch (Throwable t) {
-            LOGGER.warn("e4all: timed out waiting for relay stop; forcing stopped", t);
+            LOGGER.warn("e4mc remapped: timed out waiting for relay stop; forcing stopped", t);
             markStopped();
         }
     }
@@ -790,7 +779,7 @@ public class QuiclimeSession {
     private void scheduleStopWatchdog() {
         CompletableFuture.delayedExecutor(STOP_WATCHDOG_MS, TimeUnit.MILLISECONDS).execute(() -> {
             if (state == State.STOPPING) {
-                LOGGER.warn("e4all: relay teardown stuck for {} ms, forcing stopped", STOP_WATCHDOG_MS);
+                LOGGER.warn("e4mc remapped: relay teardown stuck for {} ms, forcing stopped", STOP_WATCHDOG_MS);
                 markStopped();
             }
         });
@@ -829,7 +818,7 @@ public class QuiclimeSession {
             try {
                 return NetDns.resolve(host);
             } catch (Throwable t) {
-                LOGGER.warn("e4all: Android DNS lookup for {} failed, retrying system resolver", host);
+                LOGGER.warn("e4mc remapped: Android DNS lookup for {} failed, retrying system resolver", host);
             }
         }
         InetAddress[] all = InetAddress.getAllByName(host);

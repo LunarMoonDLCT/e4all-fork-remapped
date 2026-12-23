@@ -83,7 +83,7 @@ public final class ServerStartupTracker {
             var players = playerList.getPlayers();
             return players != null && !players.isEmpty();
         } catch (Throwable t) {
-            E4allClient.LOGGER.debug("e4all: could not check the player list", t);
+            E4allClient.LOGGER.debug("e4mc remapped: could not check the player list", t);
             return true;
         }
     }

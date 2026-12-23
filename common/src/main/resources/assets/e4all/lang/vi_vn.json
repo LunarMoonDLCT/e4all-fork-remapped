@@ -34,7 +34,6 @@
     "text.e4all_minecraft.info.tagline": "§6e4mc remapped §7: host LAN worlds anyone can join, even offline accounts. No port forwarding needed.",
     "text.e4all_minecraft.info.github": "§7GitHub: ",
     "text.e4all_minecraft.info.discord": "§7Discord: ",
-    "text.e4all_minecraft.welcome.header": "§6[e4mc remapped]§r Thanks for using e4mc remapped! Bugs, suggestions, or just want to chat/find people to play with? Join the Discord: ",
     "text.e4all_minecraft.welcome.hint": "§7Run /lan4i info anytime for this again.",
     "text.e4all_minecraft.voice.connected": "§a[e4mc remapped voice]§r Voice connected via %s (%dms ping)",
     "text.e4all_minecraft.voice.negotiating": "§e[e4mc remapped voice]§r Connecting voice chat...",
