@@ -5,7 +5,7 @@ import folk.sisby.kaleido.lib.quiltconfig.api.annotations.Comment;
 import folk.sisby.kaleido.lib.quiltconfig.api.values.TrackedValue;
 
 public class Config extends ReflectiveConfig {
-    public static final Config INSTANCE = Config.createToml(Agnos.configDir(), "e4all", "e4all", Config.class);
+    public static final Config INSTANCE = Config.createToml(Agnos.configDir(), "e4mc-remapped", "e4mc-remapped", Config.class);
 
     @Comment("Whether to use the broker to get the best relay based on location or use a hard-coded relay.")
     public final TrackedValue<Boolean> useBroker = this.value(true);

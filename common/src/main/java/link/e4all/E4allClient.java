@@ -379,7 +379,7 @@ public class E4allClient {
     public static final String DISCORD_URL = "https://discord.gg/mUYW9Rw2ae";
 
     public static Component infoMessage() {
-        return Mirror.literal("§6e4mc-remapped§r đã được phát triển và chỉnh sửa bởi tác giả gốc, tác giả e4all và DLCT(me).");
+        return Mirror.literal("§6e4mc-remapped§r rewrite by DLCT. Original author: Skyevg, e4all author: JustPixel.");
     }
 
     public static Component welcomeHeader() {

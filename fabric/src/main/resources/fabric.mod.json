@@ -12,7 +12,7 @@
     "skyevg (Original e4mc infrastructure)"
   ],
   "contact": {
-    "sources": "https://github.com/Synquox/e4all"
+    "sources": ""
   },
   "license": "MIT",
   "icon": "e4all_icon.png",
@@ -38,7 +38,7 @@
   "custom": {
     "modmenu": {
       "links": {
-        "modmenu.discord": "https://discord.gg/mUYW9Rw2ae"
+        "modmenu.discord": "none"
       }
     }
   },
