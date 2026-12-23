@@ -49,7 +49,7 @@ public final class AndroidNatives {
             Path cxx = required(files, "libc++_shared.so");
             Path shim = required(files, "libcxxpreload.so");
             required(files, "libiroh_java.so");
-            Path quiche = required(files, "libnetty_quiche.so");
+            Path quiche = stageQuicheForLoad(required(files, "libnetty_quiche.so"));
 
             try { System.load(cxx.toAbsolutePath().toString()); }
             catch (Throwable alreadyLoadedOrUnavailable) {
@@ -88,10 +88,36 @@ public final class AndroidNatives {
                 return entry.getValue();
             }
         }
+        if (name.contains("quiche")) {
+            for (Map.Entry<String, Path> entry : files.entrySet()) {
+                String key = entry.getKey();
+                if (key.contains("quiche")) {
+                    return entry.getValue();
+                }
+            }
+            for (Map.Entry<String, Path> entry : files.entrySet()) {
+                String key = entry.getKey();
+                if (!key.contains("libc") && !key.contains("iroh") && !key.contains("preload")) {
+                    return entry.getValue();
+                }
+            }
+        }
         throw new IllegalStateException("Android manifest did not provide " + name + " (available: " + files.keySet() + ")");
     }
 
     private static native boolean preloadCxx0(String path);
+
+    private static Path stageQuicheForLoad(Path quiche) throws java.io.IOException {
+        if (quiche.getFileName().toString().contains("netty_quiche")) {
+            return quiche.toAbsolutePath();
+        }
+        Path target = quiche.resolveSibling("libnetty_quiche.so");
+        long expectedSize = java.nio.file.Files.size(quiche);
+        if (!java.nio.file.Files.isRegularFile(target) || java.nio.file.Files.size(target) != expectedSize) {
+            java.nio.file.Files.copy(quiche, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        return target.toAbsolutePath();
+    }
 
     private static void notifyOnce(net.minecraft.network.chat.Component message) {
         if (Agnos.isClient() && Mirror.isInWorld() && USER_NOTIFIED.compareAndSet(false, true)) {

@@ -120,6 +120,16 @@ public final class NativeDownloader {
             addNameAndVariants(nameVariants, stripped.substring(platKey.length() + 1));
         }
 
+        if (filename.contains("quiche")) {
+            addNameAndVariants(nameVariants, "libnetty_quiche.so");
+            addNameAndVariants(nameVariants, "netty_quiche.so");
+            addNameAndVariants(nameVariants, "quiche.so");
+            if (platKey != null && !platKey.isEmpty()) {
+                addNameAndVariants(nameVariants, platKey + ".so");
+                addNameAndVariants(nameVariants, platKey + "." + platform.extension());
+            }
+        }
+
         List<String> prefixes = new ArrayList<>();
         prefixes.add("");
         prefixes.add("e4all-native-1-");
@@ -150,7 +160,7 @@ public final class NativeDownloader {
         for (String dir : dirs) {
             for (String name : nameVariants) {
                 for (String prefix : prefixes) {
-                    if (platKey != null && !platKey.isEmpty() && !name.startsWith(platKey + "-")) {
+                    if (platKey != null && !platKey.isEmpty() && !name.startsWith(platKey + "-") && !name.startsWith(platKey + ".")) {
                         InputStream in = openStream(dir + prefix + platKey + "-" + name);
                         if (in != null) return in;
                     }
@@ -172,6 +182,12 @@ public final class NativeDownloader {
         if (name.contains("libcxx")) {
             String alt = name.replace("libcxx", "libc++");
             if (!list.contains(alt)) list.add(alt);
+        }
+        if (filename.contains("quiche")
+                || (platformKey != null && !platformKey.isEmpty() && (stripped.equals(platformKey + ".so")
+                || (filename.contains(platformKey) && !filename.contains("iroh") && !filename.contains("libc"))))) {
+            map.putIfAbsent("libnetty_quiche.so", path);
+            map.putIfAbsent("netty_quiche.so", path);
         }
     }
 
