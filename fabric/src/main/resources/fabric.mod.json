@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "e4mc_remap",
+  "version": "${version}",
+  "name": "e4mc-remapped",
+  "description": "The e4mc fork that lets anyone join your LAN world from anywhere, even with offline accounts.",
+  "authors": [
+    "DLCT",
+    "JustPixel"
+  ],
+  "contributors": [
+    "skyevg (Original e4mc infrastructure)"
+  ],
+  "contact": {
+    "sources": "https://github.com/Synquox/e4all"
+  },
+  "license": "MIT",
+  "icon": "e4all_icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "link.e4all.fabric.E4allClientFabric"
+    ],
+    "voicechat": [
+      "link.e4all.voice.E4allVoicechatPlugin"
+    ]
+  },
+  "mixins": [
+    "e4all.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "minecraft": ">=1.18"
+  },
+  "suggests": {
+    "fabric-api": "*"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://discord.gg/mUYW9Rw2ae"
+      }
+    }
+  },
+  "provides": [
+    "e4mc_minecraft",
+    "e4mc"
+  ]
+}

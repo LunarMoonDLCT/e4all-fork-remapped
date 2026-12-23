@@ -1,0 +1,109 @@
+plugins {
+    id 'com.gradleup.shadow'
+    id "me.modmuss50.mod-publish-plugin" version "2.1.1"
+}
+
+architectury {
+    platformSetupLoomIde()
+    neoForge()
+}
+
+configurations {
+    common
+    shadowCommon
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentNeoForge.extendsFrom common
+}
+
+dependencies {
+    neoForge "net.neoforged:neoforge:${rootProject.neoforge_version}"
+
+    common(project(path: ":common", configuration: "namedElements")) { transitive = false }
+    shadowCommon(project(path: ":common", configuration: "transformProductionNeoForge")) { transitive = false }
+
+    shadowCommon(implementation("io.netty.incubator:netty-incubator-codec-classes-quic:${rootProject.quic_version}")) {
+        transitive = false
+    }
+    include('folk.sisby:kaleido-config:0.3.3+1.3.2')
+    shadowCommon("link.e4mc:iroh-java:${rootProject.iroh_java_version}") {
+        transitive = false
+    }
+    shadowCommon("dev.dirs:directories:${rootProject.dirs_version}")
+}
+
+processResources {
+    def modVersion = project.version
+    inputs.property "version", modVersion
+
+    filesMatching("META-INF/mods.toml") {
+        expand "version": modVersion
+    }
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": modVersion
+    }
+}
+
+shadowJar {
+    exclude "fabric.mod.json"
+    exclude "architectury.common.json"
+    exclude "META-INF/maven/**"
+    exclude "META-INF/native-image/**"
+
+    configurations = [project.configurations.shadowCommon]
+    archiveClassifier = "dev-shadow"
+
+    relocate "dev.dirs", "link.e4mc.shadow.dirs"
+}
+
+loom {
+    mixin {
+        useLegacyMixinAp = true
+    }
+}
+
+remapJar {
+    input.set shadowJar.archiveFile
+    dependsOn shadowJar
+}
+
+sourcesJar {
+    def commonSources = project(":common").sourcesJar
+    dependsOn commonSources
+    from commonSources.archiveFile.map { zipTree(it) }
+}
+
+components.java {
+    withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
+        skip()
+    }
+}
+
+publishMods {
+    changelog = rootProject.ext.getLatestChangelog()
+    type = project.version.toString().contains("-beta") ? BETA : STABLE
+
+    curseforge {
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN").orElse(providers.gradleProperty("curseforgeApiToken")).orElse("")
+        projectId = rootProject.curseforgeId
+        file = remapJar.archiveFile
+        additionalFiles.from(sourcesJar.archiveFile)
+        displayName = "e4all ${project.version} neoforge"
+        version = "${project.version}-neoforge"
+        modLoaders.add("neoforge")
+        minecraftVersions.addAll(rootProject.ext.neoforgeMcVersions)
+        client = true
+        server = true
+    }
+
+    modrinth("modrinthNeoForge") {
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN").orElse(providers.gradleProperty("modrinthApiToken")).orElse("")
+        projectId = rootProject.modrinthId
+        file = remapJar.archiveFile
+        additionalFiles.from(sourcesJar.archiveFile)
+        displayName = "e4all ${project.version} neoforge"
+        version = "${project.version}-neoforge"
+        modLoaders.addAll("neoforge")
+        minecraftVersions.addAll(rootProject.ext.neoforgeMcVersions)
+    }
+}

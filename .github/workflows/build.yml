@@ -1,0 +1,178 @@
+name: BUILD
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'rererewrite'
+        required: true
+        default: rererewrite
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build_main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - run: chmod +x gradlew
+
+      - run: ./gradlew build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-outputs
+          path: |
+            **/build/libs/*.jar
+            **/build
+
+      - run: |
+          set -euo pipefail
+          mkdir -p staged-jars
+          matched_count=0
+
+          shopt -s nullglob
+          for jar in */build/libs/*.jar build/libs/*.jar; do
+            [ -e "$jar" ] || continue
+            base="$(basename "$jar")"
+            case "$base" in
+              *transform*.jar|\
+              *-dev-shadow-modern.jar|\
+              *-dev-shadow.jar|\
+              *-dev-shadow*.jar|\
+              *-unstubbed.jar|\
+              *-all.jar|\
+              *-sources.jar|\
+              *-source.jar|\
+              *-dev.jar|\
+              *dev.jar)
+                continue
+                ;;
+            esac
+            cp -f "$jar" "staged-jars/${base}"
+            matched_count=$((matched_count + 1))
+          done
+
+          [ "$matched_count" -gt 0 ] || exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-main-jars
+          path: staged-jars/
+
+  build_legacy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [mc1.7.10, mc1.8, mc1.12, mc1.16]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - working-directory: legacy/${{ matrix.family }}
+        run: chmod +x gradlew
+
+      - working-directory: legacy/${{ matrix.family }}
+        run: ./gradlew build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e4all-${{ matrix.family }}
+          path: |
+            legacy/${{ matrix.family }}/
+          if-no-files-found: error
+
+      - run: |
+          set -euo pipefail
+          family="${{ matrix.family }}"
+          base_legacy="legacy/${family}"
+          mkdir -p staged-jars
+          matched_count=0
+
+          shopt -s nullglob
+          jars=(
+            "$base_legacy"/*/build/libs/*.jar
+            "$base_legacy"/build/libs/*.jar
+          )
+
+          for jar in "${jars[@]}"; do
+            [ -e "$jar" ] || continue
+            base="$(basename "$jar")"
+            case "$base" in
+              *transform*.jar|\
+              *-dev-shadow-modern.jar|\
+              *-dev-shadow.jar|\
+              *-dev-shadow*.jar|\
+              *-unstubbed.jar|\
+              *-all.jar|\
+              *-sources.jar|\
+              *-source.jar|\
+              *-dev.jar|\
+              *dev.jar)
+                continue
+                ;;
+            esac
+            cp -f "$jar" "staged-jars/${base}"
+            matched_count=$((matched_count + 1))
+          done
+
+          [ "$matched_count" -gt 0 ] || exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-${{ matrix.family }}
+          path: staged-jars/
+
+  release:
+    needs: [build_main, build_legacy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-staging
+          merge-multiple: true
+
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(release-staging/*.jar)
+          [ "${#jars[@]}" -gt 0 ] || exit 1
+
+          latest_num=$(gh release list -R "${{ github.repository }}" --limit 100 --json tagName --jq '
+            [.[].tagName | capture("^build-(?<n>[0-9]+)$")? .n | tonumber] | max // 0
+          ')
+          next_num=$((latest_num + 1))
+          tag="build-${next_num}"
+
+          gh release create "$tag" \
+            "${jars[@]}" \
+            -R "${{ github.repository }}" \
+            --title "Build #${next_num} (${{ github.event.inputs.ref }})" \
+            --notes "Automated build release #${next_num} from ref \`${{ github.event.inputs.ref }}\` with ${#jars[@]} jar(s)."

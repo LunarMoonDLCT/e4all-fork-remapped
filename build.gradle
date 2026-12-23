@@ -1,0 +1,181 @@
+plugins {
+    id "architectury-plugin" version "3.5-SNAPSHOT"
+    id "dev.architectury.loom" version "1.17-SNAPSHOT" apply false
+    id "dev.architectury.loom-no-remap" version "1.17-SNAPSHOT" apply false
+    id 'com.gradleup.shadow' version '9.6.1' apply false
+}
+
+architectury {
+    minecraft = rootProject.minecraft_version
+}
+
+ext {
+    legacyMcVersions = [
+        "1.18", "1.18.1", "1.18.2",
+        "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4",
+        "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4"
+    ]
+    fabricMcVersions = legacyMcVersions + [
+        "1.20.5", "1.20.6",
+        "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11"
+    ]
+    modernForgeMcVersions = [
+        "1.20.5", "1.20.6",
+        "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+        "26.1", "26.1.1", "26.1.2", "26.2", "26.3"
+    ]
+    modernMcVersions = [
+        "26.1", "26.1.1", "26.1.2", "26.2", "26.3-snapshot-9", "26.3",
+        "26.4-snapshot-1", "26.4-snapshot-2", "26.4-snapshot-3", "26.4-snapshot-4", "26.4-snapshot-5",
+        "26.4-pre-1", "26.4-pre-2", "26.4-pre-3", "26.4-rc-1", "26.4-rc-2", "26.4"
+    ]
+    neoforgeMcVersions = legacyMcVersions + modernForgeMcVersions + ["26.4-snapshot-1", "26.4-snapshot-2", "26.4-snapshot-3", "26.4-snapshot-4", "26.4-snapshot-5", "26.4-pre-1", "26.4-pre-2", "26.4-pre-3", "26.4-rc-1", "26.4-rc-2", "26.4"]
+    forgeLegacyMcVersions = legacyMcVersions
+    forgeMcVersions = legacyMcVersions + modernForgeMcVersions
+}
+
+subprojects {
+    apply plugin: "architectury-plugin"
+
+    def loaderMcVersion = rootProject.findProperty(project.name.replace("-", "_") + "_minecraft_version") ?: rootProject.findProperty(project.name + "_minecraft_version") ?: rootProject.minecraft_version
+    def isMc26Plus = { String v ->
+        if (v == null) return false
+        try {
+            return v.tokenize(".")[0].toInteger() >= 26
+        } catch (Exception ignored) {
+            return false
+        }
+    }
+
+    if (project.name != "fabric" && isMc26Plus(loaderMcVersion.toString())) {
+        apply plugin: "dev.architectury.loom-no-remap"
+    } else {
+        apply plugin: "dev.architectury.loom"
+    }
+
+    architectury {
+        minecraft = loaderMcVersion
+    }
+
+    loom {
+        silentMojangMappingsLicense()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${loaderMcVersion}"
+        if (project.name == "fabric" || !isMc26Plus(loaderMcVersion.toString())) {
+            mappings loom.officialMojangMappings()
+        }
+        // The following line declares the yarn mappings you may select this one as well.
+        // mappings "net.fabricmc:yarn:1.18.2+build.4:v2"
+    }
+}
+
+allprojects {
+    apply plugin: "java"
+    apply plugin: "maven-publish"
+
+    base {
+        archivesName = rootProject.archives_base_name + "-" + project.name
+    }
+
+    version = rootProject.mod_version
+    group = rootProject.maven_group
+
+    repositories {
+        mavenLocal()
+        // Add repositories to retrieve artifacts from in here.
+        // You should only use this when depending on other mods because
+        // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+        // See https://docs.gradle.org/current/userguide/declaring_repositories.html
+        // for more information about repositories.
+        flatDir {
+            dirs("../libs")
+        }
+        maven { url = "https://maven.neoforged.net/releases/" }
+        maven { url = 'https://repo.sleeping.town/' }
+        maven { url = 'https://maven.is-quite.gay/' }
+        maven { url = "https://maven.maxhenkel.de/repository/public" }
+    }
+
+    tasks.withType(JavaCompile) {
+        options.encoding = "UTF-8"
+        options.release = 17
+    }
+
+    java {
+        withSourcesJar()
+    }
+
+    tasks.named("sourcesJar") {
+        exclude "assets/e4all/natives/**"
+    }
+}
+
+ext.getLatestChangelog = {
+    Collection<String> lines = file("$rootDir/CHANGELOG.md").readLines()
+    String changelog = ""
+    Boolean atSegment = false
+    for (String line : lines) {
+        if (line.startsWith("## ")) {
+            if (atSegment) break // hit next segment
+            atSegment = true
+        }
+        if (atSegment) changelog += "$line\n"
+    }
+    return changelog.trim()
+}
+
+tasks.register("viewLatestChangelog") {
+    group = "documentation"
+    description = "Print the topmost single version section from the full CHANGELOG.md file."
+    doLast {
+        println(getLatestChangelog())
+    }
+}
+
+gradle.projectsEvaluated {
+    def t1 = project(":neoforge").tasks.findByName("publishModrinthNeoForge")
+    def t2 = project.findProject(":forge-legacy")?.tasks?.findByName("publishModrinthForgeLegacy")
+    def t3 = project.findProject(":forge-modern")?.tasks?.findByName("publishModrinthForgeModern")
+    def t4 = project(":fabric").tasks.findByName("publishModrinthFabric")
+    def t5 = project(":fabric").tasks.findByName("publishModrinthFabricModern")
+
+    def curseforgeOrder = [
+        project(":neoforge").tasks.findByName("publishCurseforge"),
+        project.findProject(":forge-legacy")?.tasks?.findByName("publishCurseforge"),
+        project.findProject(":forge-modern")?.tasks?.findByName("publishCurseforge"),
+        project(":fabric").tasks.findByName("publishCurseforge"),
+        project(":fabric").tasks.findByName("publishCurseforgeModern")
+    ].findAll { it != null }
+
+    def publishOrder = [t1, t2, t3, t4, t5].findAll { it != null }
+
+    for (int i = 1; i < publishOrder.size(); i++) {
+        publishOrder[i].mustRunAfter(publishOrder[i - 1])
+    }
+
+    publishOrder.each { t ->
+        t.doLast {
+            println("Completed Modrinth release: ${t.name}. Waiting 2 seconds for timestamp ordering...")
+            sleep(2000)
+        }
+    }
+
+    def allPublishOrder = (publishOrder + curseforgeOrder).unique()
+    for (int i = 1; i < allPublishOrder.size(); i++) {
+        allPublishOrder[i].mustRunAfter(allPublishOrder[i - 1])
+    }
+
+    tasks.register("publishModrinthOrdered") {
+        group = "publishing"
+        description = "Publishes all mod variants to Modrinth in strict sequential order."
+        dependsOn(publishOrder)
+    }
+
+    tasks.register("publishAllOrdered") {
+        group = "publishing"
+        description = "Publishes all configured Modrinth and CurseForge variants in sequence."
+        dependsOn(allPublishOrder)
+    }
+}

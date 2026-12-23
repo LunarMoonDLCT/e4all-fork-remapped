@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "*"
+license = "MIT"
+
+[[mods]]
+modId = "e4mc_remap"
+version = "${version}"
+displayName = "e4mc-remapped"
+logoFile = "e4all_icon.png"
+credits = "skyevg (Original e4mc infrastructure)"
+authors = "DLCT, JustPixel"
+description = "The e4mc fork that lets anyone join your LAN world from anywhere, even with offline accounts."
+
+[[mixins]]
+config = "e4all.mixins.json"
+
+[[dependencies.e4mc_remap]]
+modId = "neoforge"
+mandatory = true
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.e4mc_remap]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.18,)"
+ordering = "NONE"
+side = "BOTH"

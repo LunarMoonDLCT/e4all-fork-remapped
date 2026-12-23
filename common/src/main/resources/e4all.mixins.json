@@ -1,0 +1,47 @@
+{
+  "required": true,
+  "package": "link.e4all.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "plugin": "link.e4all.mixin.E4allMixinPlugin",
+  "mixins": [
+    "BanListCommandsMixin",
+    "BanPlayerCommandsMixin",
+    "CommandsLegacyMixin",
+    "CommandsModernMixin",
+    "CustomPayloadDispatchCodecMixin",
+    "ConnectionMixin",
+    "DiscardedPayloadMixin",
+    "IdDispatchCodecMixin",
+    "LanguageMixin",
+    "MinecraftServerMixin",
+    "PardonCommandMixin",
+    "ServerboundCustomPayloadPacketMixin",
+    "ServerboundKeyPacketMixin",
+    "ServerCommonPacketListenerImplAccessor",
+    "ServerCommonPacketListenerImplMixin",
+    "ServerConnectionListenerMixin",
+    "ServerLoginPacketListenerImplMixin",
+    "ServerPlayerMixin",
+    "WhitelistCommandMixin",
+    "PlayerListMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "client": [
+    "ChatComponentMixin",
+    "ChatComponentTaggedMixin",
+    "ChatComponentModernTaggedMixin",
+    "ClientCommonPacketListenerImplMixin",
+    "ClientboundCustomPayloadPacketMixin",
+    "ClientHandshakePacketListenerImplMixin",
+    "IntegratedServerPauseMixin",
+    "MultiplayerOptionsScreenMixin",
+    "ServerAddressMixin",
+    "ServerNameResolverMixin",
+    "ShareToLanScreenMixin",
+    "WorldOptionsScreenMixin"
+  ],
+  "server": []
+}

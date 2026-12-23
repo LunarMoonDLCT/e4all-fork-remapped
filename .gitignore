@@ -1,0 +1,33 @@
+build/
+*.ipr
+run/
+*.iws
+out/
+*.iml
+.gradle/
+output/
+bin/
+libs/
+
+.classpath
+.project
+.idea/
+classes/
+.metadata
+.vscode
+.settings
+*.launch
+.gradle-user/
+.gradle-legacy/
+
+.agents/
+
+# build logs
+logs/
+common/logs/
+<<<<<<< HEAD
+=======
+node_modules/
+.wrangler/
+.dev.vars
+>>>>>>> 4a4e2e9ef8ce4af5cf3754fa16e3661c2b43a195
