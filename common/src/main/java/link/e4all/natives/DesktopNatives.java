@@ -27,20 +27,20 @@ public final class DesktopNatives {
             try {
                 String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
                 if (quicheName != null) {
-                    Path quiche = files.get(quicheName);
+                    Path quiche = findFile(files, quicheName);
                     if (quiche == null) throw new IllegalStateException("Desktop manifest did not provide " + quicheName);
                     Path loadPath = stageQuicheForLoad(quiche);
                     System.setProperty("link.e4mc.native_path", loadPath.toAbsolutePath().toString());
                     quicheLoaded = true;
-                    E4allClient.LOGGER.info("e4all: verified QUIC native for {} at {}", platform, loadPath);
+                    E4allClient.LOGGER.info("e4mc remapped: verified QUIC native for {} at {}", platform, loadPath);
                 }
                 String irohName = DesktopNativeFamily.INSTANCE.artifactFilename(platform.key());
-                Path path = files.get(irohName);
+                Path path = findFile(files, irohName);
                 if (path == null) throw new IllegalStateException("Desktop manifest did not provide " + irohName);
                 System.setProperty("link.e4mc.dialtone.native_path", path.toAbsolutePath().toString());
                 System.load(path.toAbsolutePath().toString());
                 loaded = true;
-                E4allClient.LOGGER.info("e4all: loaded verified iroh native for {}", platform);
+                E4allClient.LOGGER.info("e4mc remapped: loaded verified iroh native for {}", platform);
                 return path;
             } catch (Throwable error) {
                 NativeDownloader.recordLoadError(error);
@@ -105,6 +105,18 @@ public final class DesktopNatives {
             Files.copy(verifiedQuiche, target, StandardCopyOption.REPLACE_EXISTING);
         }
         return target.toAbsolutePath();
+    }
+
+    private static Path findFile(java.util.Map<String, Path> files, String name) {
+        if (files == null || name == null) return null;
+        Path p = files.get(name);
+        if (p != null) return p;
+        for (java.util.Map.Entry<String, Path> e : files.entrySet()) {
+            if (e.getKey().endsWith(name) || name.endsWith(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        return null;
     }
 
     public static CompletableFuture<Path> preparation() { return preparation; }

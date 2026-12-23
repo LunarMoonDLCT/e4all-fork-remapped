@@ -57,7 +57,7 @@ public final class NativeDownloader {
             }
             catch (Throwable failure) {
                 lastError = failure.toString();
-                E4allClient.LOGGER.warn("e4all: {} native unavailable: {}", family.id(), failure.toString());
+                E4allClient.LOGGER.warn("e4mc remapped: {} native unavailable: {}", family.id(), failure.toString());
                 throw new java.util.concurrent.CompletionException(failure);
             }
         }, task -> {
@@ -72,7 +72,7 @@ public final class NativeDownloader {
         Path cacheDir = cacheDir(family, platform.key());
         Files.createDirectories(cacheDir);
         Path loadDir = loadDir(family, platform.key());
-        if ((AndroidDetector.isAndroid() || "android".equals(family.id())) && !isAccessibleAndroidDir(loadDir)) {
+        if (AndroidDetector.isAndroid() && !isAccessibleAndroidDir(loadDir)) {
             throw new IllegalStateException("No accessible app-internal Android directory found for native libraries (resolved " + loadDir + ")");
         }
         Files.createDirectories(loadDir);
@@ -99,6 +99,7 @@ public final class NativeDownloader {
             }
             Path loaded = copyForLoad(cached, loadDir, filename);
             ready.put(filename, loaded);
+            registerAliases(ready, filename, platform.key(), loaded);
             extractedStates.add(filename + "=bundled (" + Files.size(loaded) + " bytes)");
         }
         lastHashResult = String.join(", ", extractedStates);
@@ -108,32 +109,109 @@ public final class NativeDownloader {
 
     private static InputStream findResourceStream(NativeFamily family, NativePlatform platform, String filename) {
         List<String> candidates = new ArrayList<>();
-        candidates.add("/assets/natives/" + family.id() + "/" + platform.key() + "/" + filename);
-        candidates.add("/assets/natives/" + family.id() + "/" + filename);
-        candidates.add("/assets/natives/" + platform.key() + "/" + filename);
-        candidates.add("/assets/natives/" + filename);
-        candidates.add("/natives/" + platform.key() + "/" + filename);
-        candidates.add("/natives/" + filename);
+        List<String> nameVariants = new ArrayList<>();
+        addNameAndVariants(nameVariants, filename);
 
-        String unversioned = filename.replaceFirst("^e4all-(?:native|quiche)-\\d+-", "");
-        if (!unversioned.equals(filename)) {
-            candidates.add("/assets/natives/" + family.id() + "/" + platform.key() + "/" + unversioned);
-            candidates.add("/assets/natives/" + family.id() + "/" + unversioned);
-            candidates.add("/assets/natives/" + platform.key() + "/" + unversioned);
-            candidates.add("/assets/natives/" + unversioned);
-            candidates.add("/assets/natives/" + family.id() + "/" + platform.key() + "/e4all-native-2-" + unversioned);
-            candidates.add("/assets/natives/" + family.id() + "/e4all-native-2-" + unversioned);
-            candidates.add("/assets/natives/" + platform.key() + "/e4all-native-2-" + unversioned);
-            candidates.add("/assets/natives/e4all-native-2-" + unversioned);
+        String stripped = filename.replaceFirst("^(?:e4all|e4mc)-(?:native|quiche)-\\d+-", "");
+        addNameAndVariants(nameVariants, stripped);
+
+        String platKey = platform.key();
+        if (platKey != null && !platKey.isEmpty() && stripped.startsWith(platKey + "-")) {
+            addNameAndVariants(nameVariants, stripped.substring(platKey.length() + 1));
         }
 
-        for (String candidate : candidates) {
-            InputStream in = NativeDownloader.class.getResourceAsStream(candidate);
+        List<String> prefixes = new ArrayList<>();
+        prefixes.add("");
+        prefixes.add("e4all-native-1-");
+        prefixes.add("e4all-native-2-");
+        prefixes.add("e4all-quiche-1-");
+        prefixes.add("e4all-quiche-2-");
+        if (family.nativeVersion() != null && !family.nativeVersion().isEmpty()) {
+            prefixes.add("e4all-native-" + family.nativeVersion() + "-");
+            prefixes.add("e4all-quiche-" + family.nativeVersion() + "-");
+        }
+        prefixes.add("e4mc-native-1-");
+        prefixes.add("e4mc-quiche-1-");
+
+        List<String> dirs = new ArrayList<>();
+        String famId = family.id();
+        if (famId != null && !famId.isEmpty()) {
+            if (platKey != null && !platKey.isEmpty()) {
+                dirs.add("/assets/natives/" + famId + "/" + platKey + "/");
+            }
+            dirs.add("/assets/natives/" + famId + "/");
+        }
+        if (platKey != null && !platKey.isEmpty()) {
+            dirs.add("/assets/natives/" + platKey + "/");
+        }
+        dirs.add("/assets/natives/");
+        dirs.add("/natives/");
+
+        for (String dir : dirs) {
+            for (String name : nameVariants) {
+                for (String prefix : prefixes) {
+                    if (platKey != null && !platKey.isEmpty() && !name.startsWith(platKey + "-")) {
+                        InputStream in = openStream(dir + prefix + platKey + "-" + name);
+                        if (in != null) return in;
+                    }
+                    InputStream in = openStream(dir + prefix + name);
+                    if (in != null) return in;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void addNameAndVariants(List<String> list, String name) {
+        if (name == null || name.isEmpty() || list.contains(name)) return;
+        list.add(name);
+        if (name.contains("libc++")) {
+            String alt = name.replace("libc++", "libcxx");
+            if (!list.contains(alt)) list.add(alt);
+        }
+        if (name.contains("libcxx")) {
+            String alt = name.replace("libcxx", "libc++");
+            if (!list.contains(alt)) list.add(alt);
+        }
+    }
+
+    private static InputStream openStream(String path) {
+        if (path == null) return null;
+        InputStream in = NativeDownloader.class.getResourceAsStream(path);
+        if (in != null) return in;
+        String noSlash = path.startsWith("/") ? path.substring(1) : path;
+        ClassLoader cl = NativeDownloader.class.getClassLoader();
+        if (cl != null) {
+            in = cl.getResourceAsStream(noSlash);
             if (in != null) {
                 return in;
             }
         }
+        ClassLoader ccl = Thread.currentThread().getContextClassLoader();
+        if (ccl != null) {
+            return ccl.getResourceAsStream(noSlash);
+        }
         return null;
+    }
+
+    private static void registerAliases(Map<String, Path> map, String filename, String platformKey, Path path) {
+        map.putIfAbsent(filename, path);
+        String stripped = filename.replaceFirst("^(?:e4all|e4mc)-(?:native|quiche)-\\d+-", "");
+        map.putIfAbsent(stripped, path);
+        if (platformKey != null && !platformKey.isEmpty() && stripped.startsWith(platformKey + "-")) {
+            String base = stripped.substring(platformKey.length() + 1);
+            map.putIfAbsent(base, path);
+            if (base.contains("libcxx")) {
+                map.putIfAbsent(base.replace("libcxx", "libc++"), path);
+            } else if (base.contains("libc++")) {
+                map.putIfAbsent(base.replace("libc++", "libcxx"), path);
+            }
+        }
+        if (filename.contains("libcxx")) {
+            map.putIfAbsent(filename.replace("libcxx", "libc++"), path);
+        } else if (filename.contains("libc++")) {
+            map.putIfAbsent(filename.replace("libc++", "libcxx"), path);
+        }
     }
 
     private static Properties loadPropertiesResource(String resourcePath) {
