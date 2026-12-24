@@ -81,6 +81,8 @@ subprojects {
             exclude("META-INF/maven/**")
             exclude("META-INF/versions/**")
             exclude("META-INF/native-image/**")
+            exclude("META-INF/native/**")
+            exclude("META-INF/natives/**")
             exclude("META-INF/io.netty.versions*")
             exclude("META-INF/services/reactor*")
 

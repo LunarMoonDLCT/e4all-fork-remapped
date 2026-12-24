@@ -17,6 +17,8 @@ import java.util.Map;
 public final class AndroidNatives {
     private static final TaggedLogger LOGGER = Logger.tag("e4mc_remapped");
     public static final Map<String, String> LOAD_STATUS = new LinkedHashMap<>();
+    public static volatile Path activeLoadDir;
+    public static volatile String lastError = "none";
 
     private AndroidNatives() {
     }
@@ -26,6 +28,22 @@ public final class AndroidNatives {
         addIfNonEmpty(rawCandidates, System.getProperty("java.io.tmpdir"));
         addIfNonEmpty(rawCandidates, System.getenv("TMPDIR"));
         addIfNonEmpty(rawCandidates, System.getenv("MOD_ANDROID_RUNTIME"));
+        addIfNonEmpty(rawCandidates, System.getenv("POJAV_NATIVEDIR"));
+
+        String javaHome = System.getProperty("java.home");
+        if (javaHome != null && !javaHome.trim().isEmpty()) {
+            try {
+                Path p = Paths.get(javaHome.trim());
+                while (p != null) {
+                    if (AndroidDetector.isAccessibleExecutableDir(p)) {
+                        rawCandidates.add(p.resolve("cache").toString());
+                        rawCandidates.add(p.resolve("files").toString());
+                    }
+                    p = p.getParent();
+                }
+            } catch (Throwable ignored) {}
+        }
+
         addWithParent(rawCandidates, System.getProperty("jna.tmpdir"));
         addWithParent(rawCandidates, System.getProperty("io.netty.native.workdir"));
         addWithParent(rawCandidates, System.getProperty("org.lwjgl.system.SharedLibraryExtractPath"));
@@ -48,9 +66,13 @@ public final class AndroidNatives {
                 if (!AndroidDetector.isAccessibleExecutableDir(candidate)) continue;
                 Files.createDirectories(candidate);
                 if (!Files.isWritable(candidate)) continue;
-                Path testDir = candidate.resolve("e4mc-natives");
+                Path testDir = candidate.resolve("e4mc").resolve("native").resolve("1");
                 Files.createDirectories(testDir);
-                if (Files.isWritable(testDir)) return testDir;
+                if (Files.isWritable(testDir)) {
+                    System.setProperty("io.netty.native.workdir", testDir.toAbsolutePath().toString());
+                    activeLoadDir = testDir;
+                    return testDir;
+                }
             } catch (Throwable ignored) {
             }
         }
@@ -82,6 +104,7 @@ public final class AndroidNatives {
                 "libiroh_java.so"
         };
         Path targetDir = pickExecDirectory();
+        activeLoadDir = targetDir;
         Path primary = null;
         for (String lib : androidLibs) {
             Path extracted = null;
@@ -104,6 +127,11 @@ public final class AndroidNatives {
                             } catch (Throwable ignored) {
                             }
                             extracted = cached;
+                            if (lib.contains("quiche")) {
+                                Path quicheNettyName = targetDir.resolve("libnetty_quiche_linux_aarch_64.so");
+                                Files.copy(cached, quicheNettyName, StandardCopyOption.REPLACE_EXISTING);
+                                try { Files.setPosixFilePermissions(quicheNettyName, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x")); } catch (Throwable ignored) {}
+                            }
                             break;
                         }
                     } catch (Throwable ignored) {
@@ -123,6 +151,7 @@ public final class AndroidNatives {
                         System.setProperty("link.e4mc.dialtone.native_path", extracted.toAbsolutePath().toString());
                     }
                 } catch (Throwable t) {
+                    lastError = t.toString();
                     LOAD_STATUS.put(lib, "failed: " + t.getMessage());
                     LOGGER.warn("e4mc remapped: [Android Doctor] failed loading native {}", lib, t);
                 }

@@ -764,8 +764,9 @@ public class QuiclimeSession {
         cancelKeepalive();
         cancelConnectWatchdog();
         cleanupChannels();
-        E4mcClient.LOGGER.error(e, "e4all: relay session failed");
-        E4mcClient.sendClientMessage(new TranslatableComponent("text.e4all_minecraft.error"));
+        String detail = e == null ? "unknown error" : (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        E4mcClient.LOGGER.error(e, "e4all: relay session failed: {}", detail);
+        E4mcClient.sendClientMessage(new TextComponent("\u00A7c[e4mc]\u00A7r Hosting failed: " + detail));
     }
 
     private void cleanupChannels() {

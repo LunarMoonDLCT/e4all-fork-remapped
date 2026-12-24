@@ -162,13 +162,51 @@ public final class DesktopNatives {
     }
 
     public static String getDoctorReport() {
-        StringBuilder sb = new StringBuilder("[Doctor Report]\n");
-        sb.append("Platform: ").append(AndroidDetector.isAndroid() ? "Android (ARM64)" : platform().toString()).append("\n");
-        sb.append("Iroh Loaded: ").append(loaded || Native.isLoaded()).append("\n");
-        sb.append("Quiche Loaded: ").append(quicheLoaded).append("\n");
-        Map<String, String> details = AndroidDetector.isAndroid() ? AndroidNatives.LOAD_STATUS : NATIVE_STATUS;
-        for (Map.Entry<String, String> entry : details.entrySet()) {
-            sb.append(" - ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+        StringBuilder sb = new StringBuilder("=== e4mc-remapped Doctor Report ===\n\n");
+        sb.append("[Platform]\n");
+        sb.append("  os: ").append(System.getProperty("os.name", "unknown"))
+          .append(" (").append(System.getProperty("os.arch", "unknown")).append(")\n");
+        sb.append("  vm: ").append(System.getProperty("java.vm.name", "unknown")).append("\n");
+        boolean isAndroid = AndroidDetector.isAndroid();
+        sb.append("  android: ").append(isAndroid)
+          .append(" (").append(AndroidDetector.reason()).append(")\n\n");
+
+        sb.append("[Native Libraries]\n");
+        if (isAndroid) {
+            Path loadDir = AndroidNatives.activeLoadDir != null ? AndroidNatives.activeLoadDir : AndroidNatives.pickExecDirectory();
+            sb.append("  source:         jar/assets/natives/android/\n");
+            sb.append("  android abi:    arm64-v8a\n");
+            sb.append("  load dir:       ").append(loadDir != null ? loadDir.toAbsolutePath().toString() : "(none)").append("\n");
+            sb.append("  quiche native:  ").append(quicheLoaded || System.getProperty("link.e4mc.native_path") != null ? "READY" : "UNAVAILABLE").append("\n");
+            sb.append("  iroh native:    ").append(loaded || Native.isLoaded() ? "READY" : "UNAVAILABLE").append("\n");
+            sb.append("  last error:     ").append(AndroidNatives.lastError).append("\n");
+            sb.append("  files status:\n");
+            for (Map.Entry<String, String> entry : AndroidNatives.LOAD_STATUS.entrySet()) {
+                sb.append("    ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+            }
+        } else {
+            NativePlatform p = platform();
+            sb.append("  source:         jar/assets/natives/desktop/\n");
+            sb.append("  platform key:   ").append(p).append("\n");
+            sb.append("  dialtone (p2p): ").append(isLoaded() ? "LOADED" : "UNAVAILABLE").append("\n");
+            if (requiresQuicheNative()) {
+                sb.append("  quiche (win-arm64): ").append(hasQuicheNative() ? "READY" : "MISSING").append("\n");
+            }
+            sb.append("  last error:     ").append(lastError()).append("\n");
+            sb.append("  files status:\n");
+            for (Map.Entry<String, String> entry : NATIVE_STATUS.entrySet()) {
+                sb.append("    ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+            }
+        }
+
+        String nativePath = System.getProperty("link.e4mc.native_path");
+        String dialtoneNativePath = System.getProperty("link.e4mc.dialtone.native_path");
+        String nettyWorkdir = System.getProperty("io.netty.native.workdir");
+        if (nativePath != null || dialtoneNativePath != null || nettyWorkdir != null) {
+            sb.append("  active system properties:\n");
+            if (nativePath != null) sb.append("    link.e4mc.native_path: ").append(nativePath).append("\n");
+            if (dialtoneNativePath != null) sb.append("    link.e4mc.dialtone.native_path: ").append(dialtoneNativePath).append("\n");
+            if (nettyWorkdir != null) sb.append("    io.netty.native.workdir: ").append(nettyWorkdir).append("\n");
         }
         return sb.toString().trim();
     }
