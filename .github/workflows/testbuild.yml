@@ -62,7 +62,8 @@ jobs:
                 continue
                 ;;
             esac
-            cp -f "$jar" "staged-jars/${base}"
+            out_name="${base//e4all/e4mc-remapped}"
+            cp -f "$jar" "staged-jars/${out_name}"
             matched_count=$((matched_count + 1))
           done
 
@@ -100,7 +101,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: e4all-${{ matrix.family }}
+          name: e4mc-remapped-${{ matrix.family }}
           path: |
             legacy/${{ matrix.family }}/
           if-no-files-found: error
@@ -135,7 +136,8 @@ jobs:
                 continue
                 ;;
             esac
-            cp -f "$jar" "staged-jars/${base}"
+            out_name="${base//e4all/e4mc-remapped}"
+            cp -f "$jar" "staged-jars/${out_name}"
             matched_count=$((matched_count + 1))
           done
 
