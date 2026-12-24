@@ -73,7 +73,7 @@ public final class DialtoneMixinHelper {
         E4mcClient.LOGGER.info("e4all: Dialtone ticket found; attempting direct game connection");
         ChannelFuture directFuture = instance.connect(new DialtoneAddress(pending.ticket));
         if (!pending.hasRelayFallback) {
-            return DialtoneConnectHelper.withDirectOnlyTimeout(directFuture);
+            return directFuture;
         }
 
         return DialtoneConnectHelper.withRelayFallback(
