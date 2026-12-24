@@ -60,6 +60,7 @@ subprojects {
             output.setResourcesDir(sourceSets.main.flatMap { it.java.classesDirectory })
             resources {
                 srcDirs(project(":common").sourceSets["main"].resources)
+                srcDirs(rootProject.rootDir.resolve("../../common/src/main/resources"))
             }
         }
 

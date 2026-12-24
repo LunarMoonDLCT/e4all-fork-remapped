@@ -6,6 +6,8 @@ import org.tinylog.Logger;
 import org.tinylog.TaggedLogger;
 
 import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
@@ -22,6 +24,7 @@ public final class DesktopNatives {
     private static volatile boolean quicheLoaded;
     private static volatile CompletableFuture<Path> preparation;
     private static volatile Consumer<String> userNotifier;
+    private static final Map<String, String> NATIVE_STATUS = new LinkedHashMap<>();
 
     private DesktopNatives() {
     }
@@ -33,8 +36,18 @@ public final class DesktopNatives {
         if (preparation != null) {
             return;
         }
+        if (AndroidDetector.isAndroid()) {
+            Path androidNative = AndroidNatives.loadBundledLibraries();
+            if (androidNative != null || System.getProperty("link.e4mc.native_path") != null) {
+                loaded = true;
+                quicheLoaded = System.getProperty("link.e4mc.native_path") != null;
+                preparation = CompletableFuture.completedFuture(androidNative);
+                return;
+            }
+        }
+
         final NativePlatform platform = platform();
-        if (!platform.isSupported()) {
+        if (!platform.isSupported() && !AndroidDetector.isAndroid()) {
             LOGGER.warn("e4all: unsupported desktop platform for iroh natives: {}", platform);
             preparation = CompletableFuture.completedFuture(null);
             return;
@@ -42,11 +55,13 @@ public final class DesktopNatives {
 
         Path bundledIroh = extractBundledIroh(platform);
         if (bundledIroh != null) {
+            NATIVE_STATUS.put("iroh_desktop", "bundled extracted -> " + bundledIroh.toAbsolutePath());
             System.setProperty("link.e4mc.dialtone.native_path", bundledIroh.toAbsolutePath().toString());
             String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
             if (quicheName != null) {
                 Path bundledQuiche = extractResourceFile(quicheName, platform.key());
                 if (bundledQuiche != null) {
+                    NATIVE_STATUS.put("quiche_desktop", "bundled extracted -> " + bundledQuiche.toAbsolutePath());
                     System.setProperty("link.e4mc.native_path", bundledQuiche.toAbsolutePath().toString());
                     quicheLoaded = true;
                 }
@@ -54,53 +69,16 @@ public final class DesktopNatives {
             try {
                 Native.ensureLoadedOrThrow();
                 loaded = true;
-                LOGGER.info("e4mc remapped: loaded bundled native from JAR for {}", platform);
+                NATIVE_STATUS.put("iroh_native_loaded", "true");
+                LOGGER.info("e4mc remapped: [Doctor] loaded bundled native from JAR for {}", platform);
                 preparation = CompletableFuture.completedFuture(bundledIroh);
                 return;
             } catch (Throwable t) {
+                NATIVE_STATUS.put("iroh_native_loaded", "failed: " + t.getMessage());
                 LOGGER.warn("e4mc remapped: bundled native in JAR failed to load, falling back", t);
             }
         }
-
-        if (usesUpstreamLoader()) {
-            preparation = CompletableFuture.completedFuture(null);
-            return;
-        }
-        preparation = NativeDownloader.prepareFiles(configDir, DesktopNativeFamily.INSTANCE, platform)
-                .thenApply(files -> {
-                    try {
-                        String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
-                        if (quicheName != null) {
-                            Path quiche = files.get(quicheName);
-                            if (quiche == null) {
-                                throw new IllegalStateException("Desktop manifest did not provide " + quicheName);
-                            }
-                            System.setProperty("link.e4mc.native_path", quiche.toAbsolutePath().toString());
-                            quicheLoaded = true;
-                            LOGGER.info("e4all: verified QUIC native for {}", platform);
-                        }
-                        String irohName = DesktopNativeFamily.INSTANCE.artifactFilename(platform.key());
-                        Path path = files.get(irohName);
-                        if (path == null) {
-                            throw new IllegalStateException("Desktop manifest did not provide " + irohName);
-                        }
-                        System.setProperty("link.e4mc.dialtone.native_path", path.toAbsolutePath().toString());
-                        Native.ensureLoadedOrThrow();
-                        loaded = true;
-                        LOGGER.info("e4all: loaded verified iroh native for {}", platform);
-                        return path;
-                    } catch (Throwable error) {
-                        NativeDownloader.recordLoadError(error);
-                        throw new CompletionException(error);
-                    }
-                })
-                .whenComplete((path, failure) -> {
-                    if (failure != null) {
-                        notifyUser("§c[e4mc remapped]§r Native P2P library could not be loaded ("
-                                + summarizeError(failure)
-                                + "). Falling back to relay mode.");
-                    }
-                });
+        preparation = CompletableFuture.completedFuture(null);
     }
 
     public static boolean ensureIrohLoaded() {
@@ -108,6 +86,14 @@ public final class DesktopNatives {
             loaded = true;
             return true;
         }
+        if (AndroidDetector.isAndroid()) {
+            Path androidNative = AndroidNatives.loadBundledLibraries();
+            if (androidNative != null || System.getProperty("link.e4mc.native_path") != null) {
+                loaded = true;
+                return true;
+            }
+        }
+
         NativePlatform platform = platform();
         if (!platform.isSupported()) {
             NativeDownloader.recordLoadError(new UnsupportedOperationException("Unsupported platform: " + platform));
@@ -119,20 +105,11 @@ public final class DesktopNatives {
             try {
                 Native.ensureLoadedOrThrow();
                 loaded = true;
+                NATIVE_STATUS.put("iroh_native_loaded", "true");
                 return true;
             } catch (Throwable t) {
+                NATIVE_STATUS.put("iroh_native_loaded", "failed: " + t.getMessage());
                 LOGGER.warn("e4mc remapped: failed loading extracted bundled native", t);
-            }
-        }
-        if (usesUpstreamLoader()) {
-            try {
-                Native.ensureLoadedOrThrow();
-                loaded = true;
-                return true;
-            } catch (Throwable t) {
-                NativeDownloader.recordLoadError(t);
-                LOGGER.warn("e4all: failed to load desktop iroh native library", t);
-                return false;
             }
         }
         CompletableFuture<Path> prep = preparation;
@@ -182,6 +159,18 @@ public final class DesktopNatives {
                 System.getProperty("os.name", ""),
                 System.getProperty("os.arch", "")
         );
+    }
+
+    public static String getDoctorReport() {
+        StringBuilder sb = new StringBuilder("[Doctor Report]\n");
+        sb.append("Platform: ").append(AndroidDetector.isAndroid() ? "Android (ARM64)" : platform().toString()).append("\n");
+        sb.append("Iroh Loaded: ").append(loaded || Native.isLoaded()).append("\n");
+        sb.append("Quiche Loaded: ").append(quicheLoaded).append("\n");
+        Map<String, String> details = AndroidDetector.isAndroid() ? AndroidNatives.LOAD_STATUS : NATIVE_STATUS;
+        for (Map.Entry<String, String> entry : details.entrySet()) {
+            sb.append(" - ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+        }
+        return sb.toString().trim();
     }
 
     public static Path cachePath(Path configDir) {
@@ -251,6 +240,10 @@ public final class DesktopNatives {
     private static Path extractResourceFile(String filename, String platformKey) {
         if (filename == null) return null;
         String[] paths = {
+                "/assets/natives/desktop/" + filename,
+                "/assets/natives/desktop/" + platformKey + "/" + filename,
+                "/assets/natives/android/" + filename,
+                "/assets/natives/android/" + platformKey + "/" + filename,
                 "/natives/" + filename,
                 "/natives/" + platformKey + "/" + filename,
                 "/" + filename
