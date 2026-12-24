@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class E4mcClient {
-    public static final String MOD_ID = "e4all_legacy";
+    public static final String MOD_ID = "e4mc_remapped";
 
     public static volatile QuiclimeSession session;
     public static final Object SESSION_LOCK = new Object();
@@ -53,7 +53,7 @@ public class E4mcClient {
                 }
             }
             DialtoneAmbientSession.INSTANCE.stop();
-        }, "e4all-legacy-shutdown-hook"));
+        }, "e4mc-remapped-shutdown-hook"));
     }
 
     public static void sendClientMessage(final IChatComponent message) {

@@ -5,6 +5,9 @@ import link.e4mc.iroh.Native;
 import org.tinylog.Logger;
 import org.tinylog.TaggedLogger;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.concurrent.CompletableFuture;
@@ -13,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public final class DesktopNatives {
-    private static final TaggedLogger LOGGER = Logger.tag("e4all_legacy");
+    private static final TaggedLogger LOGGER = Logger.tag("e4mc_remapped");
 
     private static volatile boolean loaded;
     private static volatile boolean quicheLoaded;
@@ -31,12 +34,35 @@ public final class DesktopNatives {
             return;
         }
         final NativePlatform platform = platform();
-        if (usesUpstreamLoader()) {
+        if (!platform.isSupported()) {
+            LOGGER.warn("e4all: unsupported desktop platform for iroh natives: {}", platform);
             preparation = CompletableFuture.completedFuture(null);
             return;
         }
-        if (!platform.isSupported()) {
-            LOGGER.warn("e4all: unsupported desktop platform for iroh natives: {}", platform);
+
+        Path bundledIroh = extractBundledIroh(platform);
+        if (bundledIroh != null) {
+            System.setProperty("link.e4mc.dialtone.native_path", bundledIroh.toAbsolutePath().toString());
+            String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
+            if (quicheName != null) {
+                Path bundledQuiche = extractResourceFile(quicheName, platform.key());
+                if (bundledQuiche != null) {
+                    System.setProperty("link.e4mc.native_path", bundledQuiche.toAbsolutePath().toString());
+                    quicheLoaded = true;
+                }
+            }
+            try {
+                Native.ensureLoadedOrThrow();
+                loaded = true;
+                LOGGER.info("e4mc remapped: loaded bundled native from JAR for {}", platform);
+                preparation = CompletableFuture.completedFuture(bundledIroh);
+                return;
+            } catch (Throwable t) {
+                LOGGER.warn("e4mc remapped: bundled native in JAR failed to load, falling back", t);
+            }
+        }
+
+        if (usesUpstreamLoader()) {
             preparation = CompletableFuture.completedFuture(null);
             return;
         }
@@ -70,7 +96,7 @@ public final class DesktopNatives {
                 })
                 .whenComplete((path, failure) -> {
                     if (failure != null) {
-                        notifyUser("§c[e4all]§r Native P2P library could not be loaded ("
+                        notifyUser("§c[e4mc remapped]§r Native P2P library could not be loaded ("
                                 + summarizeError(failure)
                                 + "). Falling back to relay mode.");
                     }
@@ -86,6 +112,17 @@ public final class DesktopNatives {
         if (!platform.isSupported()) {
             NativeDownloader.recordLoadError(new UnsupportedOperationException("Unsupported platform: " + platform));
             return false;
+        }
+        Path bundled = extractBundledIroh(platform);
+        if (bundled != null) {
+            System.setProperty("link.e4mc.dialtone.native_path", bundled.toAbsolutePath().toString());
+            try {
+                Native.ensureLoadedOrThrow();
+                loaded = true;
+                return true;
+            } catch (Throwable t) {
+                LOGGER.warn("e4mc remapped: failed loading extracted bundled native", t);
+            }
         }
         if (usesUpstreamLoader()) {
             try {
@@ -186,5 +223,51 @@ public final class DesktopNatives {
         }
         String msg = curr.getMessage();
         return msg == null || msg.trim().isEmpty() ? curr.getClass().getSimpleName() : curr.getClass().getSimpleName() + ": " + msg;
+    }
+
+    private static Path extractBundledIroh(NativePlatform platform) {
+        String familyName = DesktopNativeFamily.INSTANCE.artifactFilename(platform.key());
+        Path extracted = extractResourceFile(familyName, platform.key());
+        if (extracted != null) {
+            return extracted;
+        }
+        String[] modernNames = {
+                "iroh_java_windows_x86_64_b296210.dll",
+                "iroh_java_windows_aarch_64_b296210.dll",
+                "libiroh_java_linux_x86_64_b296210.so",
+                "libiroh_java_linux_aarch_64_b296210.so",
+                "libiroh_java_darwin_x86_64_b296210.dylib",
+                "libiroh_java_darwin_aarch_64_b296210.dylib"
+        };
+        for (String candidate : modernNames) {
+            extracted = extractResourceFile(candidate, platform.key());
+            if (extracted != null) {
+                return extracted;
+            }
+        }
+        return null;
+    }
+
+    private static Path extractResourceFile(String filename, String platformKey) {
+        if (filename == null) return null;
+        String[] paths = {
+                "/natives/" + filename,
+                "/natives/" + platformKey + "/" + filename,
+                "/" + filename
+        };
+        for (String path : paths) {
+            try (InputStream in = DesktopNatives.class.getResourceAsStream(path)) {
+                if (in != null) {
+                    Path tempDir = Files.createTempDirectory("e4mc_bundled_");
+                    tempDir.toFile().deleteOnExit();
+                    Path target = tempDir.resolve(filename);
+                    target.toFile().deleteOnExit();
+                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                    return target.toAbsolutePath();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 }

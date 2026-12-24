@@ -30,7 +30,7 @@ import folk.sisby.kaleido.lib.quiltconfig.api.values.TrackedValue;
 import link.e4mc.platform.Services;
 
 public class Config extends ReflectiveConfig {
-    public static final Config INSTANCE = Config.createToml(Services.AGNOS.configDir(), "e4all-legacy", "e4all-legacy", Config.class);
+    public static final Config INSTANCE = Config.createToml(Services.AGNOS.configDir(), "e4mc-remapped", "e4mc-remapped", Config.class);
 
     @Comment("Whether to hide the public address in chat. Click the hidden address to reveal it in the chat input so it can be copied.")
     public final TrackedValue<Boolean> hideDomainInChat = this.value(false);

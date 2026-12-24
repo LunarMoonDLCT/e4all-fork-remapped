@@ -1,0 +1,41 @@
+{
+  "nativeVersion": "1",
+  "platforms": {
+    "android-arm64-v8a": {
+      "files": [
+        {
+          "name": "libc++_shared.so",
+          "urls": [
+            "https://github.com/Synquox/e4all-natives/releases/download/natives-android-1/e4all-native-1-android-arm64-v8a-libcxx_shared.so"
+          ],
+          "sha256": "ab7d0f96d9d508966db576fd01e4ebc6c114b19e3190583a76c79481354aafc3",
+          "size": 1794776
+        },
+        {
+          "name": "libcxxpreload.so",
+          "urls": [
+            "https://github.com/Synquox/e4all-natives/releases/download/natives-android-1/e4all-native-1-android-arm64-v8a-libcxxpreload.so"
+          ],
+          "sha256": "4f4b394bcae7e5a06994255763ecf48472cd993cc0002c34104e5931026f2ec5",
+          "size": 5416
+        },
+        {
+          "name": "libiroh_java.so",
+          "urls": [
+            "https://github.com/Synquox/e4all-natives/releases/download/natives-android-1/e4all-native-1-android-arm64-v8a-libiroh_java.so"
+          ],
+          "sha256": "5ebe595bdd28e69f774635770428623030747f2365a715d67b836ddc0a3fceba",
+          "size": 14192256
+        },
+        {
+          "name": "libnetty_quiche.so",
+          "urls": [
+            "https://github.com/Synquox/e4all-natives/releases/download/natives-android-1/e4all-native-1-android-arm64-v8a.so"
+          ],
+          "sha256": "d91c027537ded3f0cdb1b4d9d0d9f614817667b142f62c9f2c0101b6be521baf",
+          "size": 5277144
+        }
+      ]
+    }
+  }
+}

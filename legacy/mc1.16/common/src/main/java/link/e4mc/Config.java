@@ -30,7 +30,7 @@ import folk.sisby.kaleido.lib.quiltconfig.api.values.TrackedValue;
 import link.e4mc.platform.Services;
 
 public class Config extends ReflectiveConfig {
-    public static final Config INSTANCE = Config.createToml(Services.AGNOS.configDir(), "e4all-legacy", "e4all-legacy", Config.class);
+    public static final Config INSTANCE = Config.createToml(Services.AGNOS.configDir(), "e4mc-remapped", "e4mc-remapped", Config.class);
 
     @Comment("Whether to hide the public address in chat. Click the hidden address to reveal it in the chat input so it can be copied.")
     public final TrackedValue<Boolean> hideDomainInChat = this.value(false);
@@ -71,7 +71,7 @@ public class Config extends ReflectiveConfig {
 
     @Comment("Allows use of certain dedicated server commands such as /ban and /whitelist")
     public final TrackedValue<Boolean> restoreDedicatedCommands = this.value(true);
-    @Comment("Allow offline profiles to join the hosted LAN world. Toggle with /e4all offline (/e4mc offline also works).")
+    @Comment("Allow offline profiles to join the hosted LAN world. Toggle with /lan4i offline.")
     public final TrackedValue<Boolean> offlineMode = this.value(false);
     @Comment("When offlineMode is enabled, resolve real Mojang UUIDs for joining players instead of offline v3 UUIDs (falls back to offline UUIDs if unregistered or unreachable).")
     public final TrackedValue<Boolean> uuidFixer = this.value(false);

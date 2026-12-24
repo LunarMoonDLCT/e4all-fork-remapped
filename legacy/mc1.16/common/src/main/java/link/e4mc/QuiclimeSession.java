@@ -558,9 +558,9 @@ public class QuiclimeSession {
             TextComponent stopBtn = new TextComponent("[Stop]");
             stopBtn.setStyle(Style.EMPTY
                     .withColor(ChatFormatting.RED)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/e4all stop"))
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/lan4i stop"))
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                            new TextComponent("Stop hosting (/e4all stop)"))));
+                            new TextComponent("Stop hosting (/lan4i stop)"))));
 
             TextComponent chatMsg = new TextComponent("\u00A76[e4all]\u00A7r World hosted!");
             chatMsg.append(new TextComponent("\n\u00A77Domain: "));
@@ -752,7 +752,7 @@ public class QuiclimeSession {
         cancelConnectWatchdog();
         cleanupChannels();
         E4mcClient.sendClientMessage(new TextComponent(
-                "e4all: Relay connection lost. Re-open to LAN or run /e4all restart to host again."));
+                "e4all: Relay connection lost. Re-open to LAN or run /lan4i restart to host again."));
     }
 
     private void fail(Throwable e) {
