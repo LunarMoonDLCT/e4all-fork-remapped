@@ -61,7 +61,6 @@ subprojects {
             output.setResourcesDir(sourceSets.main.flatMap { it.java.classesDirectory })
             resources {
                 srcDirs(project(":common").sourceSets["main"].resources)
-                srcDirs(rootProject.rootDir.resolve("../../common/src/main/resources"))
             }
         }
 
@@ -74,8 +73,6 @@ subprojects {
             exclude("META-INF/maven/**")
             exclude("META-INF/versions/**")
             exclude("META-INF/native-image/**")
-            exclude("META-INF/native/**")
-            exclude("META-INF/natives/**")
             exclude("META-INF/io.netty.versions*")
             exclude("META-INF/services/reactor*")
 

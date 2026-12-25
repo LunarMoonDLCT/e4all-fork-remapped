@@ -3,4 +3,4 @@
 </h1>
 
 
-This module implements e4mc-remapped for the Legacy Fabric mod loader, allowing players on Legacy Fabric to share their LAN worlds over the internet.
+This module implements e4all-legacy for the [Legacy Fabric](http://legacyfabric.net/) mod loader, allowing players on Legacy Fabric to share their LAN worlds over the internet.

@@ -104,9 +104,9 @@ public final class DialtoneTicketResolver {
                                 return new PendingTarget(ticket, false, cleanHost, port);
                             }
                         }
-                    } else if (response.status == 404 || response.status == 410) {
+                    } else if (response.status == 404) {
                         DialtoneTicketCache.putNoTicket(normalizedCode);
-                        LOGGER.debug("e4all: short code '{}' not found or expired (HTTP {})", normalizedCode, response.status);
+                        LOGGER.debug("e4all: short code '{}' not found or expired", normalizedCode);
                     } else {
                         LOGGER.warn("e4all: Failed to resolve short code '{}': HTTP {}", normalizedCode, response.status);
                     }

@@ -48,8 +48,8 @@ public class CloudflaredHostSession implements E4mcSession {
                     ITextComponent stopBtn = new TextComponentString("[Stop]");
                     stopBtn.setStyle(new Style()
                             .setColor(TextFormatting.RED)
-                            .setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/lan4i stop"))
-                            .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new TextComponentString("Stop hosting (/lan4i stop)"))));
+                            .setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/e4all stop"))
+                            .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new TextComponentString("Stop hosting (/e4all stop)"))));
 
                     ITextComponent chatMsg = new TextComponentString("\u00A76[e4all]\u00A7r World hosted!");
                     chatMsg.appendSibling(new TextComponentString("\n\u00A77Domain: "));

@@ -546,9 +546,9 @@ public class QuiclimeSession implements E4mcSession {
             ITextComponent stopBtn = new TextComponentString("[Stop]");
             stopBtn.setStyle(new Style()
                     .setColor(TextFormatting.RED)
-                    .setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/lan4i stop"))
+                    .setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/e4all stop"))
                     .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                            new TextComponentString("Stop hosting (/lan4i stop)"))));
+                            new TextComponentString("Stop hosting (/e4all stop)"))));
 
             ITextComponent chatMsg = new TextComponentString("\u00A76[e4all]\u00A7r World hosted!");
             chatMsg.appendSibling(new TextComponentString("\n\u00A77Domain: "));
@@ -740,7 +740,7 @@ public class QuiclimeSession implements E4mcSession {
         cancelConnectWatchdog();
         cleanupChannels();
         E4mcClient.sendClientMessage(new TextComponentString(
-                "e4all: Relay connection lost. Re-open to LAN or run /lan4i restart to host again."));
+                "e4all: Relay connection lost. Re-open to LAN or run /e4all restart to host again."));
     }
 
     private void fail(Throwable e) {
@@ -752,9 +752,8 @@ public class QuiclimeSession implements E4mcSession {
         cancelKeepalive();
         cancelConnectWatchdog();
         cleanupChannels();
-        String detail = e == null ? "unknown error" : (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-        E4mcClient.LOGGER.error(e, "e4all: relay session failed: {}", detail);
-        E4mcClient.sendClientMessage(new TextComponentString("\u00A7c[e4mc]\u00A7r Hosting failed: " + detail));
+        E4mcClient.LOGGER.error(e, "e4all: relay session failed");
+        E4mcClient.sendClientMessage(new TextComponentTranslation("text.e4all_minecraft.error"));
     }
 
     private void cleanupChannels() {

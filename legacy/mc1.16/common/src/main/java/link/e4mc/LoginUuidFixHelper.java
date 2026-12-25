@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  */
 public final class LoginUuidFixHelper {
     private static final String HOST_IMPERSONATION_MSG =
-            "e4mc remapped: You cannot join with the host's username while Offline Mode is enabled.";
+            "e4all: You cannot join with the host's username while Offline Mode is enabled.";
 
     private LoginUuidFixHelper() {}
 

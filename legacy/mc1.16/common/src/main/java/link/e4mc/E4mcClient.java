@@ -25,7 +25,7 @@ import org.tinylog.Logger;
 import org.tinylog.TaggedLogger;
 
 public class E4mcClient {
-    public static final String MOD_ID = "e4mc_remapped";
+    public static final String MOD_ID = "e4all_legacy";
 
     public static volatile QuiclimeSession session;
     public static volatile MinecraftServer activeServer;
@@ -55,7 +55,7 @@ public class E4mcClient {
             ClientVoiceNegotiator.INSTANCE.stop();
             VoiceEndpointStack.INSTANCE.stop();
             DialtoneAmbientSession.INSTANCE.stop();
-        }, "e4mc-remapped-shutdown"));
+        }, "e4all-legacy-shutdown"));
     }
 
     public static void sendClientMessage(final Component message) {

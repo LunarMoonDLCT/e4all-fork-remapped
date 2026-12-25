@@ -1,0 +1,43 @@
+name: Translation
+description: Submit a translation for e4all
+title: "[Translation]: "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contributing a translation! Please check [existing translations](https://github.com/Synquox/e4all/tree/rererewrite/common/src/main/resources/assets/e4all/lang) before submitting.
+
+        > [!IMPORTANT]
+        > AI-generated translations are not allowed.
+
+        **How to translate:**
+        1. Open the language file you want to translate in the [`lang`](https://github.com/Synquox/e4all/tree/rererewrite/common/src/main/resources/assets/e4all/lang) folder, check what hasn't been translated yet, and translate the English entries (keep all JSON keys, `%s`/`%d` placeholders, and `§` color codes unchanged).
+        2. If you can't find your language code, create a new file by copying [`en_us.json`](https://github.com/Synquox/e4all/blob/rererewrite/common/src/main/resources/assets/e4all/lang/en_us.json) and translating its values.
+        3. Paste or attach the translated JSON below, or open a Pull Request directly if you prefer!
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: What language are you submitting a translation for?
+      placeholder: e.g. German, French, Japanese
+    validations:
+      required: true
+
+  - type: input
+    id: language_code
+    attributes:
+      label: Language Code
+      description: The language code for your language.
+      placeholder: e.g. de_de, fr_fr, ja_jp
+    validations:
+      required: true
+
+  - type: textarea
+    id: translation
+    attributes:
+      label: Translation
+      description: Paste your translation file contents here, or link to a file/gist if it is large.
+    validations:
+      required: true

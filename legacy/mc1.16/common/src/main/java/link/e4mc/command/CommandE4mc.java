@@ -59,7 +59,7 @@ public class CommandE4mc {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         Predicate<CommandSourceStack> manageReq = CommandE4mc::canManage;
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(
-                Commands.literal("lan4i")
+                Commands.literal("e4all")
                         .requires(src -> src.getServer() != null)
                         .then(Commands.literal("offline").requires(manageReq)
                                 .executes(context -> applyAuthMode(context.getSource(), !Config.INSTANCE.offlineMode.value(), Config.INSTANCE.uuidFixer.value()))
@@ -135,16 +135,26 @@ public class CommandE4mc {
                                         })))
                         .then(Commands.literal("doctor").requires(manageReq)
                                 .executes(context -> {
-                                    StringBuilder sb = new StringBuilder(DesktopNatives.getDoctorReport());
-                                    sb.append("\n\n[Session & Relay]\n");
+                                    StringBuilder sb = new StringBuilder();
+                                    sb.append("e4all-legacy diagnostics:\n");
+                                    sb.append("  platform: ").append(DesktopNatives.platform()).append("\n");
+                                    sb.append("  cache: ").append(DesktopNatives.cachePath(Services.AGNOS.configDir())).append("\n");
+                                    sb.append("  iroh native loaded: ").append(DesktopNatives.ensureIrohLoaded()).append("\n");
+                                    sb.append("  last native error: ").append(DesktopNatives.lastError()).append("\n");
+                                    sb.append("  native hashes: ").append(NativeDownloader.lastHashResult()).append("\n");
                                     QuiclimeSession s = E4mcClient.session;
                                     sb.append("  session state: ").append(s == null ? "none" : s.state).append("\n");
                                     sb.append("  p2p active: ").append(s != null && s.isDialtoneActive()).append("\n");
+                                    sb.append("  svc installed: ").append(VoiceBridge.hasSvc()).append("\n");
+                                    sb.append("  active voice P2P streams: ").append(VoiceConnectionManager.INSTANCE.activeStreamCount()).append("\n");
                                     if (s != null && s.assignedDomain != null) {
                                         sb.append("  domain: ").append(s.assignedDomain).append("\n");
                                     }
                                     if (s != null && s.failureCause != null) {
                                         sb.append("  session failure: ").append(s.failureCause).append("\n");
+                                    }
+                                    if (!DesktopNatives.usesUpstreamLoader()) {
+                                        sb.append("  native family: ").append(DesktopNativeFamily.INSTANCE.id()).append("\n");
                                     }
                                     context.getSource().sendSuccess(new TextComponent(sb.toString()), false);
                                     return 1;
@@ -204,6 +214,5 @@ public class CommandE4mc {
                         })
         );
         dispatcher.register(Commands.literal("e4mc").redirect(node));
-        dispatcher.register(Commands.literal("e4all").redirect(node));
     }
 }
