@@ -30,6 +30,10 @@ public final class DesktopNatives {
     private DesktopNatives() {
     }
 
+    public static synchronized void prepare() {
+        prepare(null, null);
+    }
+
     public static synchronized void prepare(final Path configDir, final Consumer<String> notifier) {
         if (notifier != null) {
             userNotifier = notifier;
@@ -39,12 +43,18 @@ public final class DesktopNatives {
         }
         if (AndroidDetector.isAndroid()) {
             Path androidNative = AndroidNatives.loadBundledLibraries();
-            if (androidNative != null || System.getProperty("link.e4mc.native_path") != null) {
-                loaded = true;
-                quicheLoaded = System.getProperty("link.e4mc.native_path") != null;
+            if (androidNative != null && AndroidNatives.hasQuicheNative()) {
+                loaded = AndroidNatives.hasIrohNative();
+                quicheLoaded = true;
                 preparation = CompletableFuture.completedFuture(androidNative);
                 return;
             }
+            AndroidNatives.prepare();
+            CompletableFuture<Boolean> androidPrep = AndroidNatives.preparation();
+            preparation = androidPrep != null
+                    ? androidPrep.thenApply(ok -> Boolean.TRUE.equals(ok) ? AndroidNatives.activeLoadDir : null)
+                    : CompletableFuture.completedFuture(null);
+            return;
         }
 
         final NativePlatform platform = platform();
@@ -68,7 +78,39 @@ public final class DesktopNatives {
                 LOGGER.warn("e4mc remapped: bundled native in JAR failed to load, falling back", t);
             }
         }
-        preparation = CompletableFuture.completedFuture(null);
+        preparation = NativeDownloader.prepareFiles(DesktopNativeFamily.INSTANCE, platform).thenApply(files -> {
+            try {
+                String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
+                if (quicheName != null) {
+                    Path quiche = findFile(files, quicheName);
+                    if (quiche == null) throw new IllegalStateException("Desktop manifest did not provide " + quicheName);
+                    Path loadPath = stageQuicheForLoad(quiche);
+                    System.setProperty("link.e4mc.native_path", loadPath.toAbsolutePath().toString());
+                    quicheLoaded = true;
+                    NATIVE_STATUS.put("quiche_desktop", "downloaded verified -> " + loadPath.toAbsolutePath());
+                    LOGGER.info("e4mc remapped: verified QUIC native for {} at {}", platform, loadPath);
+                }
+                String irohName = DesktopNativeFamily.INSTANCE.artifactFilename(platform.key());
+                Path path = findFile(files, irohName);
+                if (path == null) throw new IllegalStateException("Desktop manifest did not provide " + irohName);
+                System.setProperty("link.e4mc.dialtone.native_path", path.toAbsolutePath().toString());
+                System.load(path.toAbsolutePath().toString());
+                Native.ensureLoadedOrThrow();
+                loaded = true;
+                NATIVE_STATUS.put("iroh_native_loaded", "true");
+                NATIVE_STATUS.put("iroh_desktop", "downloaded verified -> " + path.toAbsolutePath());
+                LOGGER.info("e4mc remapped: loaded verified iroh native for {}", platform);
+                return path;
+            } catch (Throwable error) {
+                NativeDownloader.recordLoadError(error);
+                NATIVE_STATUS.put("iroh_native_loaded", "failed: " + error.getMessage());
+                throw new CompletionException(error);
+            }
+        }).whenComplete((path, failure) -> {
+            if (failure != null) {
+                notifyUser("e4mc remapped: native desktop libraries could not be verified or loaded. Run /lan4i doctor for details.");
+            }
+        });
     }
 
     public static boolean ensureIrohLoaded() {
@@ -77,11 +119,22 @@ public final class DesktopNatives {
             return true;
         }
         if (AndroidDetector.isAndroid()) {
-            Path androidNative = AndroidNatives.loadBundledLibraries();
-            if (androidNative != null || System.getProperty("link.e4mc.native_path") != null) {
+            if (AndroidNatives.hasIrohNative()) {
                 loaded = true;
                 return true;
             }
+            CompletableFuture<Boolean> prep = AndroidNatives.preparation();
+            if (prep != null && !prep.isDone()) {
+                try {
+                    prep.get(20, TimeUnit.SECONDS);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (AndroidNatives.hasIrohNative()) {
+                loaded = true;
+                return true;
+            }
+            return false;
         }
 
         NativePlatform platform = platform();
@@ -113,14 +166,57 @@ public final class DesktopNatives {
     }
 
     public static boolean isLoaded() {
+        if (loaded || Native.isLoaded()) {
+            loaded = true;
+            return true;
+        }
+        if (AndroidDetector.isAndroid()) {
+            if (AndroidNatives.hasIrohNative()) {
+                return true;
+            }
+            CompletableFuture<Boolean> prep = AndroidNatives.preparation();
+            if (prep != null && !prep.isDone()) {
+                try {
+                    prep.get(20, TimeUnit.SECONDS);
+                } catch (Throwable ignored) {
+                }
+            }
+            return AndroidNatives.hasIrohNative();
+        }
+        CompletableFuture<Path> prep = preparation;
+        if (prep != null && !prep.isDone()) {
+            try {
+                prep.get(20, TimeUnit.SECONDS);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (loaded || Native.isLoaded()) {
+            loaded = true;
+            return true;
+        }
         return ensureIrohLoaded();
     }
 
     public static boolean requiresQuicheNative() {
-        return platform().isSupported();
+        if (AndroidDetector.isAndroid()) return true;
+        NativePlatform platform = platform();
+        return platform.isSupported() && DesktopNativeFamily.INSTANCE.quicheFilename(platform.key()) != null;
     }
 
     public static boolean hasQuicheNative() {
+        if (AndroidDetector.isAndroid()) {
+            if (AndroidNatives.hasQuicheNative()) {
+                return true;
+            }
+            CompletableFuture<Boolean> prep = AndroidNatives.preparation();
+            if (prep != null && !prep.isDone()) {
+                try {
+                    prep.get(20, TimeUnit.SECONDS);
+                } catch (Throwable ignored) {
+                }
+            }
+            return AndroidNatives.hasQuicheNative();
+        }
         if (!requiresQuicheNative()) {
             return true;
         }
@@ -138,8 +234,13 @@ public final class DesktopNatives {
     }
 
     public static boolean usesUpstreamLoader() {
+        return false;
+    }
+
+    public static boolean usesGithubLoader() {
+        if (AndroidDetector.isAndroid()) return false;
         NativePlatform platform = platform();
-        return platform.isSupported() && "x86_64".equals(platform.arch());
+        return platform.isSupported() && "aarch64".equals(platform.arch());
     }
 
     public static NativePlatform platform() {
@@ -155,30 +256,46 @@ public final class DesktopNatives {
         sb.append("  os: ").append(System.getProperty("os.name", "unknown"))
           .append(" (").append(System.getProperty("os.arch", "unknown")).append(")\n");
         sb.append("  vm: ").append(System.getProperty("java.vm.name", "unknown")).append("\n");
-        boolean isAndroid = AndroidDetector.isAndroid();
+        AndroidDetector.DetectionResult androidResult = AndroidDetector.detect();
+        boolean isAndroid = androidResult.isAndroid();
         sb.append("  android: ").append(isAndroid)
-          .append(" (").append(AndroidDetector.reason()).append(")\n\n");
+          .append(isAndroid ? " (" + androidResult.reason() + ")" : "").append("\n\n");
 
         sb.append("[Native Libraries]\n");
         if (isAndroid) {
-            Path loadDir = AndroidNatives.activeLoadDir != null ? AndroidNatives.activeLoadDir : AndroidNatives.pickExecDirectory();
-            sb.append("  source:         jar/assets/natives/android/\n");
-            sb.append("  android abi:    arm64-v8a\n");
-            sb.append("  load dir:       ").append(loadDir != null ? loadDir.toAbsolutePath().toString() : "(none)").append("\n");
-            sb.append("  quiche native:  ").append(quicheLoaded || System.getProperty("link.e4mc.native_path") != null ? "READY" : "UNAVAILABLE").append("\n");
-            sb.append("  iroh native:    ").append(loaded || Native.isLoaded() ? "READY" : "UNAVAILABLE").append("\n");
-            sb.append("  last error:     ").append(AndroidNatives.lastError).append("\n");
-            sb.append("  files status:\n");
+            NativePlatform ap = AndroidNatives.platform();
+            sb.append("  android abi:    ").append(AndroidNatives.abi()).append(" (").append(ap.key()).append(")\n");
+            sb.append("  bundled in jar: ").append(NativeDownloader.bundledStatus(AndroidNativeFamily.INSTANCE, ap)).append("\n");
+            sb.append("  extracted dir:  ").append(AndroidNatives.cachePath()).append("\n");
+            sb.append("  load dir:       ").append(AndroidNatives.loadPath()).append("\n");
+            sb.append("  disk cache:     ").append(AndroidNatives.hashStatus()).append("\n");
+            sb.append("  quiche native:  ").append(AndroidNatives.hasQuicheNative() ? "READY" : "UNAVAILABLE").append("\n");
+            sb.append("  iroh native:    ").append(AndroidNatives.hasIrohNative() ? "READY" : "UNAVAILABLE").append("\n");
+            sb.append("  last error:     ").append(AndroidNatives.lastError()).append("; ").append(NativeDownloader.lastError()).append("\n");
+            sb.append("  load status details:\n");
             for (Map.Entry<String, String> entry : AndroidNatives.LOAD_STATUS.entrySet()) {
                 sb.append("    ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
             }
         } else {
             NativePlatform p = platform();
-            sb.append("  source:         jar/assets/natives/desktop/\n");
             sb.append("  platform key:   ").append(p).append("\n");
+            sb.append("  bundled in jar: ").append(NativeDownloader.bundledStatus(DesktopNativeFamily.INSTANCE, p)).append("\n");
+            sb.append("  extracted dir:  ").append(cachePath()).append("\n");
+            sb.append("  load dir:       ").append(NativeDownloader.loadDir(DesktopNativeFamily.INSTANCE, p)).append("\n");
+            sb.append("  disk cache:     ").append(NativeDownloader.cacheHashStatus(DesktopNativeFamily.INSTANCE, p)).append("\n");
             sb.append("  dialtone (p2p): ").append(isLoaded() ? "LOADED" : "UNAVAILABLE").append("\n");
             if (requiresQuicheNative()) {
                 sb.append("  quiche (win-arm64): ").append(hasQuicheNative() ? "READY" : "MISSING").append("\n");
+            }
+            try {
+                boolean quicOk = io.netty.incubator.codec.quic.Quic.isAvailable();
+                sb.append("  netty quic:     ").append(quicOk ? "AVAILABLE" : "UNAVAILABLE");
+                if (!quicOk && io.netty.incubator.codec.quic.Quic.unavailabilityCause() != null) {
+                    sb.append(" (").append(io.netty.incubator.codec.quic.Quic.unavailabilityCause().getMessage()).append(")");
+                }
+                sb.append("\n");
+            } catch (Throwable t) {
+                sb.append("  netty quic:     error (").append(t.getMessage()).append(")\n");
             }
             sb.append("  last error:     ").append(lastError()).append("\n");
             sb.append("  files status:\n");
@@ -200,17 +317,11 @@ public final class DesktopNatives {
     }
 
     public static Path cachePath(Path configDir) {
-        if (usesUpstreamLoader()) {
-            try {
-                String dir = ProjectDirectories.from("link", "e4mc", "e4mc").cacheDir;
-                if (dir != null && !dir.isEmpty()) {
-                    return Paths.get(dir);
-                }
-            } catch (Throwable ignored) {
-            }
-            return Paths.get(System.getProperty("user.home", "."), ".e4mc_cache");
-        }
         return NativeDownloader.cacheDir(configDir, DesktopNativeFamily.INSTANCE, platform());
+    }
+
+    public static Path cachePath() {
+        return cachePath(null);
     }
 
     public static String lastError() {
@@ -384,6 +495,35 @@ public final class DesktopNatives {
             }
         }
         return null;
+    }
+
+    static Path stageQuicheForLoad(Path verifiedQuiche) throws java.io.IOException {
+        String fileName = verifiedQuiche.getFileName().toString();
+        if (fileName.contains("netty_quiche")) {
+            return verifiedQuiche.toAbsolutePath();
+        }
+        Path target = verifiedQuiche.resolveSibling("netty_quiche_windows_aarch_64_74.dll");
+        long expectedSize = Files.size(verifiedQuiche);
+        if (!Files.isRegularFile(target) || Files.size(target) != expectedSize) {
+            Files.copy(verifiedQuiche, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return target.toAbsolutePath();
+    }
+
+    private static Path findFile(Map<String, Path> files, String name) {
+        if (files == null || name == null) return null;
+        Path p = files.get(name);
+        if (p != null) return p;
+        for (Map.Entry<String, Path> e : files.entrySet()) {
+            if (e.getKey().endsWith(name) || name.endsWith(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    public static CompletableFuture<Path> preparation() {
+        return preparation;
     }
 
     private static InputStream openStream(String path) {

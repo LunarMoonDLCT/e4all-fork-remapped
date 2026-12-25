@@ -45,7 +45,12 @@ public final class DialtoneRelayMap {
 
     public static synchronized String[] getRelayMap() {
         if (cachedRelayMap == null) {
-            cachedRelayMap = fetchRelayMap(configuredUrl);
+            String[] fetched = fetchRelayMap(configuredUrl);
+            if (fetched != null && fetched.length > 0) {
+                cachedRelayMap = fetched;
+            } else {
+                return DEFAULT_RELAY_MAP;
+            }
         }
         return cachedRelayMap;
     }
@@ -78,6 +83,6 @@ public final class DialtoneRelayMap {
         } catch (Throwable t) {
             LOGGER.warn("Failed to fetch dynamic relay map, using default relay list", t);
         }
-        return DEFAULT_RELAY_MAP;
+        return null;
     }
 }
