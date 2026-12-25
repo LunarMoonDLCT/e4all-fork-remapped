@@ -39,18 +39,13 @@ public final class AndroidNatives {
             preparation = CompletableFuture.completedFuture(false);
             return;
         }
-        NativePlatform platform = platform();
-        preparation = NativeDownloader.prepareFiles(AndroidNativeFamily.INSTANCE, platform)
-                .thenApply(AndroidNatives::load)
-                .exceptionally(error -> {
-                    Throwable cause = error.getCause() == null ? error : error.getCause();
-                    lastError = cause.toString();
-                    quicheNativeAvailable = false;
-                    irohNativeAvailable = false;
-                    LOGGER.warn("e4mc remapped: Android native download or verification failed", cause);
-                    reportUnavailable();
-                    return false;
-                });
+        Path bundled = loadBundledLibraries();
+        if (bundled != null && hasQuicheNative()) {
+            preparation = CompletableFuture.completedFuture(true);
+        } else {
+            preparation = CompletableFuture.completedFuture(false);
+            reportUnavailable();
+        }
     }
 
     private static boolean load(Map<String, Path> files) {
@@ -341,24 +336,23 @@ public final class AndroidNatives {
     }
 
     public static NativePlatform platform() {
-        String abi = abi();
-        return NativePlatform.registered("android", abi, "android-" + abi, "so");
+        return NativePlatform.detect("linux", abi().contains("64") ? "aarch64" : abi());
     }
 
     public static Path cachePath() {
-        return NativeDownloader.cacheDir(AndroidNativeFamily.INSTANCE, platform());
+        return activeLoadDir != null ? activeLoadDir : pickExecDirectory();
     }
 
     public static Path loadPath() {
-        return NativeDownloader.loadDir(AndroidNativeFamily.INSTANCE, platform());
+        return activeLoadDir != null ? activeLoadDir : pickExecDirectory();
     }
 
     public static String hashStatus() {
-        return NativeDownloader.cacheHashStatus(AndroidNativeFamily.INSTANCE, platform());
+        return activeLoadDir != null ? "active: " + activeLoadDir : "not loaded";
     }
 
     public static String hostStatus() {
-        return NativeDownloader.probeHosts(AndroidNativeFamily.INSTANCE, platform());
+        return "bundled in jar";
     }
 
     public static void reportUnavailable() {

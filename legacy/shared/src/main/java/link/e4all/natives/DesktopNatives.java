@@ -78,7 +78,7 @@ public final class DesktopNatives {
                 LOGGER.warn("e4mc remapped: bundled native in JAR failed to load, falling back", t);
             }
         }
-        preparation = NativeDownloader.prepareFiles(DesktopNativeFamily.INSTANCE, platform).thenApply(files -> {
+        preparation = NativeDownloader.prepareFiles(configDir, DesktopNativeFamily.INSTANCE, platform).thenApply(files -> {
             try {
                 String quicheName = DesktopNativeFamily.INSTANCE.quicheFilename(platform.key());
                 if (quicheName != null) {
@@ -256,16 +256,14 @@ public final class DesktopNatives {
         sb.append("  os: ").append(System.getProperty("os.name", "unknown"))
           .append(" (").append(System.getProperty("os.arch", "unknown")).append(")\n");
         sb.append("  vm: ").append(System.getProperty("java.vm.name", "unknown")).append("\n");
-        AndroidDetector.DetectionResult androidResult = AndroidDetector.detect();
-        boolean isAndroid = androidResult.isAndroid();
+        boolean isAndroid = AndroidDetector.isAndroid();
         sb.append("  android: ").append(isAndroid)
-          .append(isAndroid ? " (" + androidResult.reason() + ")" : "").append("\n\n");
+          .append(isAndroid ? " (" + AndroidDetector.reason() + ")" : "").append("\n\n");
 
         sb.append("[Native Libraries]\n");
         if (isAndroid) {
             NativePlatform ap = AndroidNatives.platform();
             sb.append("  android abi:    ").append(AndroidNatives.abi()).append(" (").append(ap.key()).append(")\n");
-            sb.append("  bundled in jar: ").append(NativeDownloader.bundledStatus(AndroidNativeFamily.INSTANCE, ap)).append("\n");
             sb.append("  extracted dir:  ").append(AndroidNatives.cachePath()).append("\n");
             sb.append("  load dir:       ").append(AndroidNatives.loadPath()).append("\n");
             sb.append("  disk cache:     ").append(AndroidNatives.hashStatus()).append("\n");
@@ -279,21 +277,24 @@ public final class DesktopNatives {
         } else {
             NativePlatform p = platform();
             sb.append("  platform key:   ").append(p).append("\n");
-            sb.append("  bundled in jar: ").append(NativeDownloader.bundledStatus(DesktopNativeFamily.INSTANCE, p)).append("\n");
             sb.append("  extracted dir:  ").append(cachePath()).append("\n");
-            sb.append("  load dir:       ").append(NativeDownloader.loadDir(DesktopNativeFamily.INSTANCE, p)).append("\n");
-            sb.append("  disk cache:     ").append(NativeDownloader.cacheHashStatus(DesktopNativeFamily.INSTANCE, p)).append("\n");
             sb.append("  dialtone (p2p): ").append(isLoaded() ? "LOADED" : "UNAVAILABLE").append("\n");
             if (requiresQuicheNative()) {
                 sb.append("  quiche (win-arm64): ").append(hasQuicheNative() ? "READY" : "MISSING").append("\n");
             }
             try {
-                boolean quicOk = io.netty.incubator.codec.quic.Quic.isAvailable();
+                Class<?> quicClass = Class.forName("io.netty.incubator.codec.quic.Quic");
+                boolean quicOk = (Boolean) quicClass.getMethod("isAvailable").invoke(null);
                 sb.append("  netty quic:     ").append(quicOk ? "AVAILABLE" : "UNAVAILABLE");
-                if (!quicOk && io.netty.incubator.codec.quic.Quic.unavailabilityCause() != null) {
-                    sb.append(" (").append(io.netty.incubator.codec.quic.Quic.unavailabilityCause().getMessage()).append(")");
+                if (!quicOk) {
+                    Throwable cause = (Throwable) quicClass.getMethod("unavailabilityCause").invoke(null);
+                    if (cause != null) {
+                        sb.append(" (").append(cause.getMessage()).append(")");
+                    }
                 }
                 sb.append("\n");
+            } catch (ClassNotFoundException ignored) {
+                sb.append("  netty quic:     UNAVAILABLE (driver not present)\n");
             } catch (Throwable t) {
                 sb.append("  netty quic:     error (").append(t.getMessage()).append(")\n");
             }
