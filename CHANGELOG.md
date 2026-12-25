@@ -1,7 +1,6 @@
 # Changelog
 
 
-<<<<<<< HEAD
 =======
 ## 3.0.0
 
@@ -14,7 +13,6 @@
 * Added Italian (`it_it`) and Venetian (`vec_it`) translations (thanks @ToastedPotat).
 
 
->>>>>>> 4a4e2e9ef8ce4af5cf3754fa16e3661c2b43a195
 ## 2.6.1-beta
 
 * Added Minecraft 26.4 ("Deep Freeze") support for Fabric and NeoForge.
