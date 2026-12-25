@@ -97,67 +97,72 @@ public final class AndroidNatives {
     }
 
     public static Path loadBundledLibraries() {
-        String[] androidLibs = {
-                "libc++_shared.so",
-                "libcxxpreload.so",
-                "libnetty_quiche.so",
-                "libiroh_java.so"
+        String[][] androidLibMappings = {
+                {"libc++_shared.so", "e4all-native-1-android-arm64-v8a-libcxx_shared.so", "libc++_shared.so"},
+                {"libcxxpreload.so", "e4all-native-1-android-arm64-v8a-libcxxpreload.so", "libcxxpreload.so"},
+                {"libnetty_quiche.so", "e4all-native-1-android-arm64-v8a.so", "libnetty_quiche.so"},
+                {"libiroh_java.so", "e4all-native-1-android-arm64-v8a-libiroh_java.so", "libiroh_java.so"}
         };
         Path targetDir = pickExecDirectory();
         activeLoadDir = targetDir;
         Path primary = null;
-        for (String lib : androidLibs) {
+        for (String[] mapping : androidLibMappings) {
+            String finalLibName = mapping[0];
             Path extracted = null;
             if (targetDir != null) {
-                Path cached = targetDir.resolve(lib);
-                String[] searchPaths = {
-                        "/assets/natives/android/" + lib,
-                        "/assets/natives/android/android-arm64-v8a/" + lib,
-                        "/assets/natives/android-arm64-v8a/" + lib,
-                        "/assets/natives/" + lib,
-                        "/natives/" + lib,
-                        "/" + lib
-                };
-                for (String p : searchPaths) {
-                    try (InputStream in = AndroidNatives.class.getResourceAsStream(p)) {
-                        if (in != null) {
-                            Files.copy(in, cached, StandardCopyOption.REPLACE_EXISTING);
-                            try {
-                                Files.setPosixFilePermissions(cached, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
-                            } catch (Throwable ignored) {
+                Path cached = targetDir.resolve(finalLibName);
+                for (int i = 1; i < mapping.length; i++) {
+                    String candidate = mapping[i];
+                    String[] searchPaths = {
+                            "/assets/natives/android/" + candidate,
+                            "/assets/natives/android/android-arm64-v8a/" + candidate,
+                            "/assets/natives/android-arm64-v8a/" + candidate,
+                            "/assets/natives/" + candidate,
+                            "/natives/" + candidate,
+                            "/" + candidate
+                    };
+                    for (String p : searchPaths) {
+                        try (InputStream in = AndroidNatives.class.getResourceAsStream(p)) {
+                            if (in != null) {
+                                Files.copy(in, cached, StandardCopyOption.REPLACE_EXISTING);
+                                try {
+                                    Files.setPosixFilePermissions(cached, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+                                } catch (Throwable ignored) {
+                                }
+                                extracted = cached;
+                                if (finalLibName.contains("quiche")) {
+                                    Path quicheNettyName = targetDir.resolve("libnetty_quiche_linux_aarch_64.so");
+                                    Files.copy(cached, quicheNettyName, StandardCopyOption.REPLACE_EXISTING);
+                                    try { Files.setPosixFilePermissions(quicheNettyName, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x")); } catch (Throwable ignored) {}
+                                }
+                                break;
                             }
-                            extracted = cached;
-                            if (lib.contains("quiche")) {
-                                Path quicheNettyName = targetDir.resolve("libnetty_quiche_linux_aarch_64.so");
-                                Files.copy(cached, quicheNettyName, StandardCopyOption.REPLACE_EXISTING);
-                                try { Files.setPosixFilePermissions(quicheNettyName, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x")); } catch (Throwable ignored) {}
-                            }
-                            break;
+                        } catch (Throwable ignored) {
                         }
-                    } catch (Throwable ignored) {
                     }
+                    if (extracted != null) break;
                 }
             }
             if (extracted != null) {
                 try {
                     System.load(extracted.toAbsolutePath().toString());
-                    LOAD_STATUS.put(lib, "loaded from " + extracted.toAbsolutePath());
-                    LOGGER.info("e4mc remapped: [Android Doctor] loaded native {} -> {}", lib, extracted);
-                    if (lib.contains("quiche")) {
+                    LOAD_STATUS.put(finalLibName, "loaded from " + extracted.toAbsolutePath());
+                    LOGGER.info("e4mc remapped: [Android Doctor] loaded native {} -> {}", finalLibName, extracted);
+                    if (finalLibName.contains("quiche")) {
                         System.setProperty("link.e4mc.native_path", extracted.toAbsolutePath().toString());
                     }
-                    if (lib.contains("iroh")) {
+                    if (finalLibName.contains("iroh")) {
                         primary = extracted;
                         System.setProperty("link.e4mc.dialtone.native_path", extracted.toAbsolutePath().toString());
                     }
                 } catch (Throwable t) {
                     lastError = t.toString();
-                    LOAD_STATUS.put(lib, "failed: " + t.getMessage());
-                    LOGGER.warn("e4mc remapped: [Android Doctor] failed loading native {}", lib, t);
+                    LOAD_STATUS.put(finalLibName, "failed: " + t.getMessage());
+                    LOGGER.warn("e4mc remapped: [Android Doctor] failed loading native {}", finalLibName, t);
                 }
             } else {
-                LOAD_STATUS.put(lib, "missing in jar");
-                LOGGER.warn("e4mc remapped: [Android Doctor] native library {} not found in jar", lib);
+                LOAD_STATUS.put(finalLibName, "missing in jar");
+                LOGGER.warn("e4mc remapped: [Android Doctor] native library {} not found in jar", finalLibName);
             }
         }
         return primary != null ? primary : (targetDir != null ? targetDir : null);
